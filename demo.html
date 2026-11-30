@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#9b2c2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STP Démo">
+<link rel="manifest" href="manifest-demo.json">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Reviens STP Démo</title>
+<script>
+/* Appli « Reviens STP Démo » (30/11/2026). Ouverte depuis l'icône de l'écran d'accueil : on part tout de suite dans la démo.
+   Ouverte dans le navigateur : on explique comment créer l'icône (le raccourci doit être créé depuis CETTE page). */
+const icone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+if (icone) location.replace("./index.html?demo");
+</script>
+<style>
+  :root{--bg:#faf6f1;--carte:#fff;--texte:#2b2118;--doux:#7a6a5c;--accent:#9b2c2c;--bord:#e8dccd}
+  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#1d1814;--carte:#2a231d;--texte:#f3ebe2;--doux:#bfae9c;--bord:#43382e}}
+  :root[data-theme="dark"]{--bg:#1d1814;--carte:#2a231d;--texte:#f3ebe2;--doux:#bfae9c;--bord:#43382e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--texte);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+  main{max-width:480px;margin:0 auto;background:var(--carte);border:1px solid var(--bord);border-radius:18px;padding:24px 20px;text-align:center}
+  img{width:72px;height:72px}
+  h1{font-size:24px;margin:10px 0 4px}
+  p{color:var(--doux);margin:6px 0 16px}
+  ol{text-align:left;padding-left:22px;margin:0 0 20px}
+  li{margin:8px 0}
+  a.btn{display:block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px;font-size:18px}
+</style>
+</head>
+<body>
+<main>
+  <img src="icone.svg" alt="">
+  <h1>Reviens STP Démo</h1>
+  <p>Un faux commerce pour montrer l'application, sans compte et sans vrais clients.</p>
+  <ol>
+    <li>Sur iPhone / iPad : touchez <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>.</li>
+    <li>Sur Android : menu <b>⋮</b> puis <b>« Ajouter à l'écran d'accueil »</b> (ou « Installer »).</li>
+    <li>L'icône <b>« STP Démo »</b> ouvrira toujours directement la démo.</li>
+  </ol>
+  <a class="btn" href="./index.html?demo">Ouvrir la démo maintenant</a>
+</main>
+</body>
+</html>
