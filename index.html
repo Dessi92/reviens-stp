@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="91">
+<meta name="app-version" content="92">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
+<script>/* Appli « Reviens STP Démo » (30/11/2026) : avec ?demo, l'icône ajoutée à l'écran d'accueil ouvre toujours la démo */
+if (new URLSearchParams(location.search).has("demo")){ document.querySelector('link[rel="manifest"]').href = "manifest-demo.json"; document.title = "Reviens STP Démo"; }</script>
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icone-192.png" type="image/png" sizes="192x192">
@@ -1546,7 +1548,7 @@ function apiSupabase(sb){
         throw traduire(r.error);
       }
     },
-    async deconnexion(){ await sb.auth.signOut(); },
+    async deconnexion(){ await sb.auth.signOut({scope:"local"}); },   // « local » : se déconnecter sur une tablette ne déconnecte pas les autres tablettes du même compte
     async majCommerce(id, champs){ return v(await sb.from("commerces").update(champs).eq("id", id).select().single()); },
     async trouverClient(tel){ return v(await sb.from("clients").select("*").eq("telephone", tel).maybeSingle()); },
     async creerClient(tel, nom, accord, gros, email){ return v(await sb.rpc("creer_client", {p_tel:tel, p_nom:nom, p_accord:accord, p_gros:!!gros, p_email:email||""})); },
