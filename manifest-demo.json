@@ -1,8 +1,8 @@
 {
   "name": "Reviens STP Démo",
   "short_name": "STP Démo",
-  "id": "./index.html?demo",
-  "start_url": "./index.html?demo",
+  "id": "./demo.html",
+  "start_url": "./demo.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#faf6f1",
