@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="95">
+<meta name="app-version" content="96">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1748,9 +1748,29 @@ function demoExemple(){
 const DEMO_LUCAS = "0600000005", DEMO_MADAME = "0600000006";   // démo en 2 étapes : Lucas → réduction, Mme Martin → roue
 function recommencerDemo(){ try{ localStorage.removeItem("fidelite_demo_v2"); }catch(e){} location.replace(location.pathname + location.search); }
 
+// Démo (01/12/2026, demande de Dessi) : elle repart TOUJOURS du même point à chaque nouvelle ouverture
+// (nouvel onglet, appli rouverte, « Quitter la démo »), mais garde tout tant qu'on est dedans (clients créés, fiches…).
+// Repère : sessionStorage (vidé quand l'onglet ou l'appli est fermé). Et après 1 h sans servir, elle repart à zéro aussi.
+const DEMO_SESSION = "fidelite_demo_session", DEMO_PAUSE = "fidelite_demo_pause";
+function demoNouvelleSeance(){
+  let deja = null; try{ deja = sessionStorage.getItem(DEMO_SESSION); }catch(e){}
+  if (deja) return false;
+  try{ localStorage.removeItem("fidelite_demo_v2"); sessionStorage.setItem(DEMO_SESSION, "1"); }catch(e){}
+  return true;
+}
+function demoVeille(){
+  document.addEventListener("visibilitychange", ()=>{
+    try{
+      if (document.visibilityState === "hidden") return sessionStorage.setItem(DEMO_PAUSE, String(Date.now()));
+      const t = Number(sessionStorage.getItem(DEMO_PAUSE)) || 0; sessionStorage.removeItem(DEMO_PAUSE);
+      if (t && Date.now() - t > 60*60*1000 && !courant && !enAttente) recommencerDemo();
+    }catch(e){}
+  });
+}
 function apiDemo(){
   const CLE = "fidelite_demo_v2";
   let D;
+  demoNouvelleSeance();
   try{ D = JSON.parse(localStorage.getItem(CLE)); }catch(e){}
   if (!D || !D.commerce) D = demoExemple();
   if (D.commerce.sms_active === undefined || D.commerce.sms_solde === undefined) Object.assign(D.commerce, {sms_active:true, sms_solde:2.1, sms_inclus:0});
@@ -2832,6 +2852,8 @@ async function demarrer(){
     $("bandeauDemo").classList.remove("cache"); $("bResetDemo").classList.remove("cache");
     // Démo ouverte depuis l'espace gérant : lien pour revenir à son vrai compte
     if (new URLSearchParams(location.search).has("retour")){ $("bQuitterDemo").classList.remove("cache"); $("bQuitterDemo").href = adresseApp(); }
+    $("bQuitterDemo").addEventListener("click", ()=>{ try{ localStorage.removeItem("fidelite_demo_v2"); sessionStorage.removeItem(DEMO_SESSION); }catch(e){} });
+    demoVeille();
     API = apiDemo();
   } else {
     await chargerScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
