@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="97">
+<meta name="app-version" content="98">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -54,6 +54,10 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .pave button:active{transform:translateY(2px);box-shadow:none;background:var(--gris)}
   .pave button.pFn{font-size:18px;color:var(--doux)}
   .pave.cache{display:none}
+  .props{display:flex;gap:10px;max-width:380px;margin:12px auto 0}
+  .props.cache{display:none}
+  .props button{flex:1 1 0;min-width:0;font:inherit;font-size:21px;font-weight:700;padding:12px 8px;border-radius:14px;border:2px solid var(--vert);background:transparent;color:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .props button:active{transform:translateY(2px)}
   @media (max-width:430px){ .pave{gap:8px} .pave button{height:58px;font-size:26px} }
   @media (min-width:700px){ .pave button{height:74px;font-size:32px} }
   input:focus{outline:none;border-color:var(--accent)}
@@ -924,6 +928,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     </div>
     <label for="tel">Numéro de téléphone du client</label>
     <input id="tel" class="grand" type="tel" inputmode="none" autocomplete="off" placeholder="06 12 34 56 78">
+    <div class="props cache" id="propositions" aria-label="Clients proposés"></div>
     <div class="pave" id="pave" aria-label="Clavier numérique">
       <button type="button" data-t="1">1</button><button type="button" data-t="2">2</button><button type="button" data-t="3">3</button>
       <button type="button" data-t="4">4</button><button type="button" data-t="5">5</button><button type="button" data-t="6">6</button>
@@ -1044,6 +1049,17 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     </div>
   </details>
   <div id="rAutres">
+  <details class="carte compte" id="carteSaisie">
+    <summary>
+      <span class="cIcone">⌨️</span>
+      <span class="cTexte"><b>Saisie du numéro</b><small>Proposer les clients connus pendant la saisie</small></span>
+      <span class="cFleche" aria-hidden="true">›</span>
+    </summary>
+    <div class="reglCorps">
+    <label class="case" style="margin-top:0"><input type="checkbox" id="rPropositions"> <span><b>Proposer les clients connus</b> dès 6 chiffres tapés : au plus 2 boutons, avec <b>seulement le prénom</b>, jamais le numéro. On touche le prénom, ou on continue à taper.</span></label>
+    <p class="note">Réglage propre à cette tablette. Si les clients voient l'écran ou tapent eux-mêmes leur numéro, laissez la case décochée.</p>
+    </div>
+  </details>
   <details class="carte compte cache" id="carteRoue">
     <summary>
       <span class="cIcone">🎡</span>
@@ -1987,7 +2003,7 @@ function apiDemo(){
       sauver(); return copie(t.lot);
     },
     async rechargerCommerce(){ return copie(D.commerce); },
-    async liste(){ return copie(D.clients).sort((a,b)=>(b.derniere_visite||"").localeCompare(a.derniere_visite||"")); },
+    async liste(){ const l = copie(D.clients).sort((a,b)=>(b.derniere_visite||"").localeCompare(a.derniere_visite||"")); ecrireHL("clients", l); return l; },   // copie aussi pour les propositions
     async historique(id){ return copie(D.mouvements.filter(m=>m.client_id===id)).reverse().slice(0,30); },
     async estAdmin(){ return new URLSearchParams(location.search).has("gerant"); },
     async monContrat(){ return null; },
@@ -2716,6 +2732,7 @@ $("bTelEnregistrer").onclick = ()=> occupe($("bTelEnregistrer"), async ()=>{
   catch(e){ message("msgTel", e.message, "err"); }
 });
 $("telSaisie").addEventListener("keydown", e=>{ if (e.key === "Enter") $("bTelEnregistrer").click(); });
+$("rPropositions").onchange = ()=>{ ecrireHL("propositions", $("rPropositions").checked); majPropositions(); };
 $("bTelReglages").onclick = ()=> occupe($("bTelReglages"), async ()=>{
   try{ const t = await enregistrerTelCommerce($("rTel").value); $("rTel").value = joli(t); message("msgTelReglages","Téléphone enregistré.","ok"); }
   catch(e){ message("msgTelReglages", e.message, "err"); }
@@ -3515,9 +3532,37 @@ $("pave").addEventListener("click", e=>{
   else if (n.length < 15) n += t;
   $("tel").value = joliPartiel(n);
   if (navigator.vibrate) try{ navigator.vibrate(10); }catch(_){}
+  majPropositions();
 });
+// Propositions pendant la saisie (02/12/2026, essai chez Terrine) : à partir de 6 chiffres, si 1 ou 2 clients de la copie
+// gardée sur la tablette commencent par ces chiffres, on propose leur prénom (jamais le numéro). Rien n'est choisi tout seul.
+const propositionsActives = () => lireHL("propositions", false) === true;
+function prenomSeul(nom){
+  const m = String(nom || "").trim().split(/\s+/);
+  if (!m[0]) return "Client sans nom";
+  if (/^(mme|mlle|m\.?|mr|madame|monsieur|mademoiselle)$/i.test(m[0]) && m[1]) return (m[0] + " " + m[1]).slice(0, 24);
+  return m[0].slice(0, 20);
+}
+function majPropositions(){
+  const z = $("propositions"); if (!z) return;
+  const n = $("tel").value.replace(/\D/g, "");
+  let l = [];
+  if (propositionsActives() && !$("pave").classList.contains("cache") && n.length >= 6 && n.length < 10){
+    l = lireHL("clients", []).filter(c => c && c.telephone && String(c.telephone).startsWith(n));
+    if (l.length > 2) l = [];
+  }
+  z.innerHTML = l.map(c => `<button type="button" data-prop="${echapper(c.telephone)}">👤 ${echapper(prenomSeul(c.nom))} ?</button>`).join("");
+  z.classList.toggle("cache", !l.length);
+}
+$("propositions").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-prop]"); if (!b) return;
+  $("tel").value = joli(b.dataset.prop);
+  majPropositions();
+  $("bChercher").click();
+});
+$("tel").addEventListener("input", majPropositions);
 // Le clavier se cache quand une fiche client (ou « nouveau client ») est ouverte, et revient ensuite
-function majPave(){ $("pave").classList.toggle("cache", !$("blocClient").classList.contains("cache") || !$("blocNouveau").classList.contains("cache")); }
+function majPave(){ $("pave").classList.toggle("cache", !$("blocClient").classList.contains("cache") || !$("blocNouveau").classList.contains("cache")); majPropositions(); }
 new MutationObserver(majPave).observe($("blocClient"), {attributes:true, attributeFilter:["class"]});
 new MutationObserver(majPave).observe($("blocNouveau"), {attributes:true, attributeFilter:["class"]});
 
@@ -3823,6 +3868,7 @@ function remplirReglages(){
   $("rIdent").textContent = SESSION.identifiant || "aucun (connexion par adresse e-mail)"; $("nouvIdent").value = ""; $("mdpI").value = ""; message("msgIdent", "");
   afficherMonContrat();
   $("rTel").value = c.telephone ? joli(c.telephone) : ""; message("msgTelReglages","");
+  $("rPropositions").checked = propositionsActives();
   themeChoisi = (c.theme === "perso" && c.perso) || THEMES[c.theme] ? c.theme : "defaut";
   afficherReglagesRoue();
   afficherThemes();
