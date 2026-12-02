@@ -1815,7 +1815,7 @@ function apiDemo(){
   demoNouvelleSeance();
   try{ D = JSON.parse(localStorage.getItem(CLE)); }catch(e){}
   if (!D || !D.commerce) D = demoExemple();
-  if (D.commerce.sms_active === undefined || D.commerce.sms_solde === undefined) Object.assign(D.commerce, {sms_active:true, sms_solde:2.1, sms_inclus:0});
+  if (D.commerce.sms_active === undefined || D.commerce.sms_solde === undefined) Object.assign(D.commerce, {sms_active:true, sms_solde:0, sms_inclus:0});
   if (!D.sms_recharges) D.sms_recharges = [{montant:20, mode:"carte", cree_le:new Date(Date.now() - 13*864e5).toISOString()}];
   if (!D.sms_lots) D.sms_lots = smsLotsExemple(D);
   const sauver = ()=>{ try{ localStorage.setItem(CLE, JSON.stringify(D)); }catch(e){} };
