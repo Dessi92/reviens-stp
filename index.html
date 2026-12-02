@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="96">
+<meta name="app-version" content="97">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -530,6 +530,10 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <p class="note" style="margin-top:4px">Pour vous joindre au sujet de votre compte et vous informer des nouveautés de Reviens STP (SMS ou appel). Jamais transmis à personne.</p>
       <label for="cxParrain">Code de parrainage <span class="note">(facultatif)</span></label>
       <input id="cxParrain" type="text" maxlength="6" placeholder="ex. 3F9A2C" autocapitalize="characters" autocomplete="off">
+      <div id="champVendeur" class="cache">
+        <label for="cxVendeur">Vendeur <span class="note">(facultatif)</span></label>
+        <select id="cxVendeur" class="champ"><option value="">Personne</option></select>
+      </div>
     </div>
     <label for="cxEmail" id="cxEmailLabel">Identifiant ou adresse e-mail</label>
     <input id="cxEmail" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ex. thibonne">
@@ -1361,6 +1365,20 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     </table></div>
     <p class="note">Le nouveau commerce a son 1er mois offert dès le départ. Quand il a payé sa première facture, touchez « 1re facture payée » : la prochaine facture de celui qui l'a présenté passe à 0 €. Les mois offerts comptent dans l'année (pas d'année à 13 mois).</p>
   </div>
+  <div class="carte" id="carteVendeurs">
+    <h2>🧑‍💼 Vendeurs</h2>
+    <p class="note" style="margin-top:-6px">Les vendeurs de la liste sont proposés dans « Vendeur » quand un commerce crée son compte.</p>
+    <div id="gVendeurs"></div>
+    <div style="display:flex;gap:8px;margin:10px 0 14px">
+      <input id="gVendeurNom" type="text" maxlength="40" placeholder="Prénom du vendeur" style="flex:1 1 auto;min-width:0;width:auto;margin:0">
+      <button class="petitbtn roue" id="bVendeurAjouter" style="flex:none;width:auto">Ajouter</button>
+    </div>
+    <div class="tableau"><table>
+      <thead><tr><th>Commerce</th><th class="n">Inscrit le</th><th>Vendeur</th><th class="n">Commission</th></tr></thead>
+      <tbody id="gApports"></tbody>
+    </table></div>
+    <p class="note">Commission due quand le commerce a payé ses 2 premiers mois (les mois offerts ne comptent pas) : vérifiez dans Stripe, payez le vendeur, puis touchez « Commission payée ». Vous pouvez aussi choisir ou corriger le vendeur d'un commerce ici.</p>
+  </div>
 </main>
 </div>
 
@@ -1526,9 +1544,9 @@ function apiSupabase(sb){
       if (error) throw traduire(error);
       return data !== false;
     },
-    async inscription(email, mdp, nom, code, tel){
+    async inscription(email, mdp, nom, code, tel, vendeur){
       const ident = sansEmail(email) ? email.split("@")[0] : "";
-      const d = v(await sb.auth.signUp({email, password:mdp, options:{data:{nom_commerce:nom, code_parrain:code||"", telephone:tel||"", identifiant:ident}, emailRedirectTo: adresseApp()}}));
+      const d = v(await sb.auth.signUp({email, password:mdp, options:{data:{nom_commerce:nom, code_parrain:code||"", telephone:tel||"", identifiant:ident, vendeur:vendeur?String(vendeur):""}, emailRedirectTo: adresseApp()}}));
       return {aConfirmer: !d.session};
     },
     async oubli(email){ v(await sb.auth.resetPasswordForEmail(email, {redirectTo: adresseApp()})); },
@@ -1585,6 +1603,14 @@ function apiSupabase(sb){
       return "stripe";
     },
     async adminParrainValider(id, ok){ v(await sb.rpc("admin_parrainage_valider", {p_filleul:id, p_valide:!!ok})); },
+    // Vendeurs (apporteurs d'affaires, 02/12/2026)
+    async listeVendeurs(){ return v(await sb.rpc("liste_vendeurs")) || []; },
+    async adminVendeurs(){ return v(await sb.rpc("admin_vendeurs")) || []; },
+    async adminVendeurAjouter(nom){ return v(await sb.rpc("admin_vendeur_ajouter", {p_nom:nom})); },
+    async adminVendeurActif(id, actif){ v(await sb.rpc("admin_vendeur_actif", {p_id:id, p_actif:!!actif})); },
+    async adminApports(){ return v(await sb.rpc("admin_apports")) || []; },
+    async adminApportDefinir(commerce, vendeur){ v(await sb.rpc("admin_apport_definir", {p_commerce:commerce, p_vendeur:vendeur || null})); },
+    async adminApportCommission(commerce, payee){ v(await sb.rpc("admin_apport_commission", {p_commerce:commerce, p_payee:!!payee})); },
     async stats(){ return v(await sb.rpc("stats_commerces")); },
     // Un appareil par compte (si la base n'a pas encore ces fonctions, on laisse passer)
     async appareilEntrer(a){
@@ -1789,10 +1815,17 @@ function apiDemo(){
   }
   const client = id => { const c = D.clients.find(c=>c.id===id); if (!c) throw new Error("Client introuvable"); return c; };
   const copie = o => JSON.parse(JSON.stringify(o));
+  const vendeursDemo = () => D.vendeurs || (D.vendeurs = [{id:1, nom:"Raphaël", actif:true}]);
+  const apportsDemo = () => D.apports || (D.apports = {ex1:{vendeur_id:1, cree_le:new Date(Date.now()-40*864e5).toISOString(), commission_le:null}});
   const api = {
     async session(){ return D.connecte ? {email:D.email, identifiant:D.identifiant || null, commerce:copie(D.commerce)} : null; },
     async connexion(email, mdp){ D.connecte = true; D.email = email; if (!D.mdp) D.mdp = mdp; sauver(); },
-    async inscription(email, mdp, nom, code, tel){ if (tel) D.commerce.telephone = tel; D.connecte = true; D.email = email; D.mdp = mdp; if (nom) D.commerce.nom = nom; sauver(); return {aConfirmer:false}; },
+    async inscription(email, mdp, nom, code, tel, vendeur){
+      if (tel) D.commerce.telephone = tel; D.connecte = true; D.email = email; D.mdp = mdp; if (nom) D.commerce.nom = nom;
+      const ve = vendeursDemo().find(x => x.id === Number(vendeur) && x.actif);
+      if (ve) apportsDemo().demo = {vendeur_id:ve.id, cree_le:new Date().toISOString(), commission_le:null};
+      sauver(); return {aConfirmer:false};
+    },
     async oubli(){ },
     async emailConnexion(){ return null; },
     async identifiantLibre(){ return true; },
@@ -2033,6 +2066,39 @@ function apiDemo(){
     async adminSms(id, actif){ if (id !== "demo") throw new Error("Commerce d'exemple"); D.commerce.sms_active = actif; sauver(); },
     async adminSmsSolde(id, m){ if (id !== "demo") throw new Error("Commerce d'exemple"); D.commerce.sms_solde = Math.max(0, Math.round(((D.commerce.sms_solde || 0) + m) * 100) / 100); (D.sms_recharges = D.sms_recharges || []).push({montant:m, mode:"manuel", cree_le:new Date().toISOString()}); sauver(); return D.commerce.sms_solde; },
     async adminParrainValider(id, ok){ D.parValide = D.parValide || {}; D.parValide[id] = ok ? new Date().toISOString() : null; sauver(); },
+    // Vendeurs (démo) : Raphaël, qui a apporté la boulangerie d'exemple
+    async listeVendeurs(){ return vendeursDemo().filter(x => x.actif).map(x => ({id:x.id, nom:x.nom})).sort((a,b)=>a.nom.localeCompare(b.nom)); },
+    async adminVendeurs(){
+      const ap = Object.values(apportsDemo());
+      return vendeursDemo().map(x => ({...x, commerces: ap.filter(a => a.vendeur_id === x.id).length}))
+        .sort((a,b)=> (b.actif - a.actif) || a.nom.localeCompare(b.nom));
+    },
+    async adminVendeurAjouter(nom){
+      const n = String(nom || "").trim().replace(/\s+/g, " ");
+      if (n.length < 1 || n.length > 40) throw new Error("Prénom du vendeur : de 1 à 40 caractères");
+      const l = vendeursDemo();
+      if (l.some(x => x.nom.toLowerCase() === n.toLowerCase())) throw new Error("Ce vendeur existe déjà");
+      const id = Math.max(0, ...l.map(x => x.id)) + 1; l.push({id, nom:n, actif:true}); sauver(); return id;
+    },
+    async adminVendeurActif(id, actif){ const x = vendeursDemo().find(x => x.id === id); if (x){ x.actif = !!actif; sauver(); } },
+    async adminApports(){
+      const j = n => new Date(Date.now()-n*864e5).toISOString(), ap = apportsDemo(), ve = vendeursDemo();
+      return [{commerce_id:"demo", commerce:D.commerce.nom, inscrit_le:j(60)}, {commerce_id:"ex2", commerce:"Fleuriste (exemple)", inscrit_le:j(12)},
+              {commerce_id:"ex1", commerce:"Boulangerie (exemple)", inscrit_le:j(40)}]
+        .map(c => { const a = ap[c.commerce_id]; const v = a && ve.find(x => x.id === a.vendeur_id);
+                    return {...c, vendeur_id:a ? a.vendeur_id : null, vendeur:v ? v.nom : null, commission_le:a ? a.commission_le : null}; });
+    },
+    async adminApportDefinir(commerce, vendeur){
+      const ap = apportsDemo();
+      if (!vendeur){ delete ap[commerce]; sauver(); return; }
+      if (!vendeursDemo().some(x => x.id === Number(vendeur))) throw new Error("Vendeur inconnu");
+      const garde = ap[commerce] && ap[commerce].vendeur_id === Number(vendeur) ? ap[commerce].commission_le : null;
+      ap[commerce] = {vendeur_id:Number(vendeur), cree_le:new Date().toISOString(), commission_le:garde}; sauver();
+    },
+    async adminApportCommission(commerce, payee){
+      const a = apportsDemo()[commerce]; if (!a) return;
+      a.commission_le = payee ? (a.commission_le || new Date().toISOString()) : null; sauver();
+    },
     async appareilEntrer(){ return {ok:true}; },
     async appareilVerifier(){ return true; },
     async adminAppareils(){ return [{commerce_id:"demo", nb:1, max:1, changements_24h:0, refus_24h:0}]; },
@@ -2887,6 +2953,16 @@ function afficherConnexion(){
   $("cxParrain").value = code;
   $("cxInvite").classList.toggle("cache", !code);
   ongletConnexion(!!code);   // invité par un commerçant : on ouvre directement « Créer un compte »
+  chargerVendeurs();
+}
+// Liste des vendeurs à l'inscription (02/12/2026) : un appui suffit, rien à taper. Cachée s'il n'y en a aucun.
+async function chargerVendeurs(){
+  let l = [];
+  try{ l = await API.listeVendeurs(); }catch(e){ l = []; }
+  const s = $("cxVendeur"), avant = s.value;
+  s.innerHTML = `<option value="">Personne</option>` + l.map(x => `<option value="${Number(x.id)}">${echapper(x.nom)}</option>`).join("");
+  if ([...s.options].some(o => o.value === avant)) s.value = avant;
+  $("champVendeur").classList.toggle("cache", !l.length);
 }
 function ongletConnexion(inscr){
   modeInscription = inscr;
@@ -2917,7 +2993,7 @@ $("bConnexion").onclick = ()=> occupe($("bConnexion"), async ()=>{
     if (modeInscription && sansEmail(email) && !await API.identifiantLibre(email.split("@")[0]))
       return message("msgConnexion","Cet identifiant est déjà pris : choisissez-en un autre.","err");
     if (modeInscription){
-      const r = await API.inscription(email, mdp, nom, code, telCo);
+      const r = await API.inscription(email, mdp, nom, code, telCo, $("cxVendeur").value || null);
       try{ localStorage.removeItem("code_parrain"); }catch(e){}
       if (r.aConfirmer){ ongletConnexion(false); return message("msgConnexion","Compte créé ! Un e-mail de confirmation vient d'être envoyé : cliquez sur le lien, puis connectez-vous.","ok"); }
     } else {
@@ -4005,6 +4081,7 @@ async function afficherGerant(){
     || `<p class="note">Aucun commerce inscrit pour l'instant.</p>`;
   for (const b of $("gListe").querySelectorAll("button")) b.onclick = ()=> actionCommerce(b);
   afficherParrainagesGerant();
+  afficherVendeursGerant();
   infosContratsGerant();
   let tels = {};
   try{ for (const c of await API.adminContacts()) tels[c.id] = c.telephone; }catch(e){}
@@ -4057,6 +4134,45 @@ async function afficherParrainagesGerant(){
   };
 }
 
+async function afficherVendeursGerant(){
+  const zv = $("gVendeurs"), t = $("gApports");
+  let ve, ap;
+  try{ [ve, ap] = await Promise.all([API.adminVendeurs(), API.adminApports()]); }
+  catch(e){ zv.innerHTML = `<p class="note">${echapper(e.message)}</p>`; t.innerHTML = ""; return; }
+  zv.innerHTML = ve.map(x => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bord)">
+      <b style="flex:1">${echapper(x.nom)}${x.actif ? "" : ` <span class="note">(retiré de la liste)</span>`}</b>
+      <span class="note" style="white-space:nowrap">${Number(x.commerces)} commerce${Number(x.commerces) > 1 ? "s" : ""}</span>
+      <button class="petitbtn" style="flex:none;width:auto" data-vact="${Number(x.id)}" data-ok="${x.actif ? 0 : 1}">${x.actif ? "Retirer de la liste" : "Remettre"}</button></div>`).join("")
+    || `<p class="note">Aucun vendeur pour l'instant.</p>`;
+  const options = sel => `<option value="">—</option>` + ve.filter(x => x.actif || x.id === sel)
+    .map(x => `<option value="${Number(x.id)}"${x.id === sel ? " selected" : ""}>${echapper(x.nom)}</option>`).join("");
+  t.innerHTML = ap.map(x => `<tr><td><b>${echapper(x.commerce)}</b></td><td class="n">${jourFr(x.inscrit_le)}</td>
+      <td><select class="champ" data-apport="${echapper(x.commerce_id)}" style="font-size:15px;padding:6px 8px;min-width:110px">${options(x.vendeur_id)}</select></td>
+      <td class="n">${!x.vendeur_id ? "" : x.commission_le
+        ? `✓ ${jourFr(x.commission_le)}<br><button class="petitbtn" data-com="${echapper(x.commerce_id)}" data-ok="0">Annuler</button>`
+        : `<button class="petitbtn roue" data-com="${echapper(x.commerce_id)}" data-ok="1">Commission payée</button>`}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="note">Aucun commerce.</td></tr>`;
+  for (const b of zv.querySelectorAll("button[data-vact]")) b.onclick = async ()=>{
+    try{ await API.adminVendeurActif(Number(b.dataset.vact), b.dataset.ok === "1"); }catch(e){ alert(e.message); }
+    afficherVendeursGerant();
+  };
+  for (const s of t.querySelectorAll("select[data-apport]")) s.onchange = async ()=>{
+    try{ await API.adminApportDefinir(s.dataset.apport, s.value ? Number(s.value) : null); }catch(e){ alert(e.message); }
+    afficherVendeursGerant();
+  };
+  for (const b of t.querySelectorAll("button[data-com]")) b.onclick = async ()=>{
+    const ok = b.dataset.ok === "1";
+    if (ok && !confirm("Le commerce a payé ses 2 premiers mois et vous avez payé la commission au vendeur ?")) return;
+    try{ await API.adminApportCommission(b.dataset.com, ok); }catch(e){ alert(e.message); }
+    afficherVendeursGerant();
+  };
+}
+$("bVendeurAjouter").onclick = async ()=>{
+  const n = $("gVendeurNom").value.trim();
+  if (!n) return;
+  try{ await API.adminVendeurAjouter(n); $("gVendeurNom").value = ""; }catch(e){ alert(e.message); }
+  afficherVendeursGerant();
+};
 
 // ---------- Prospection (tunnel de vente, gérant seulement) ----------
 const P_ETAPES = ["rencontré", "démo faite", "validé", "signé", "installé"];
