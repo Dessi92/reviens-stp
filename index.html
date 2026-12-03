@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="98">
+<meta name="app-version" content="99">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -81,6 +81,10 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .petitbtn.suppr{background:#fde8e8;color:#b3261e}
   .btn:disabled{opacity:.45;cursor:default}
   .ligne{display:flex;gap:10px}
+  /* Gros panier en option discrète (v99) : par défaut on met les points normaux, le commerçant choisit le gros panier lui-même */
+  .avecOption{flex-wrap:wrap}
+  .avecOption > .btn:first-child{flex:1 1 100%}
+  .btn.optionGros{flex:1 1 100%;background:transparent;color:var(--doux);border:1.5px dashed var(--bord);box-shadow:none;font-size:15px;font-weight:600;padding:9px 10px}
   .ligne > *{flex:1}
   .nom{font-size:22px;font-weight:700;margin:0}
   .tel{color:var(--doux);margin:2px 0 12px}
@@ -89,6 +93,19 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .barre{height:14px;background:var(--gris);border-radius:99px;overflow:hidden;margin:12px 0 6px}
   .barre div{height:100%;background:var(--accent2);border-radius:99px;transition:width .3s}
   .reste{color:var(--doux);font-size:15px}
+  /* Fiche client (v99, choix « B ») : bonjour + cercle des points, tout sur un écran sans faire défiler */
+  #ecranAccueil.ficheOuverte .entete,#ecranAccueil.ficheOuverte #carteRecherche,#ecranAccueil.ficheOuverte #finJournee{display:none}
+  .bonjour{font-family:var(--police);font-size:32px;font-weight:700;color:var(--accent);text-align:center;margin:2px 0 4px;line-height:1.15;overflow-wrap:anywhere}
+  .anneau{position:relative;width:190px;height:190px;margin:4px auto 2px}
+  .anneau svg{width:100%;height:100%;display:block}
+  .anneau .piste{stroke:var(--gris)}
+  .anneau .plein{stroke:var(--accent2);transition:stroke-dasharray .4s}
+  .anneauTxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .anneauTxt #cPoints{font-size:52px;font-weight:800;line-height:1}
+  .anneauTxt small{font-size:15px;color:var(--doux);margin-top:4px}
+  #blocClient .reste,#blocClient .recompense{text-align:center}
+  #blocClient .tel{text-align:center;font-size:14px;margin:10px 0 4px}
+  @media (min-width:700px){ .bonjour{font-size:40px} .anneau{width:220px;height:220px} .anneauTxt #cPoints{font-size:60px} }
   .recompense{background:var(--vertclair);border:2px solid var(--vert);color:var(--vert);border-radius:14px;padding:14px;margin-top:14px;text-align:center;font-weight:700;font-size:19px}
   .msg{padding:10px 14px;border-radius:10px;margin-top:10px;font-weight:600}
   .msg.ok{background:var(--vertclair);color:var(--vert)}
@@ -952,32 +969,35 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <summary>🔒 Ses coordonnées servent seulement à sa carte de fidélité chez <b id="rgpdNom">nous</b>. Jamais vendues ni partagées, effacées après 3 ans sans passage. Il peut les faire modifier ou supprimer à tout moment au comptoir. <u>En savoir plus</u></summary>
       <p>Le commerce est responsable de ces données ; elles sont hébergées par Reviens STP pour son compte. Base légale : l'accord du client pour participer au programme. Le client peut aussi s'adresser à la CNIL (cnil.fr).</p>
     </details>
-    <div class="ligne">
+    <div class="ligne avecOption">
       <button class="btn vert" id="bCreer">Créer la carte</button>
-      <button class="btn vert cache" id="bCreerGros">Créer la carte</button>
+      <button class="btn optionGros cache" id="bCreerGros">Créer la carte</button>
     </div>
     <div id="msgNouveau"></div>
     <button class="btn gris" id="bAnnulerNouveau">Annuler</button>
   </div>
 
   <div class="carte cache" id="blocClient">
-    <p class="nom" id="cNom"></p>
-    <p class="tel" id="cTel"></p>
-    <div class="points"><span id="cPoints">0</span> <small>/ <span id="cSeuil">100</span> points</small></div>
-    <div class="barre"><div id="cBarre" style="width:0%"></div></div>
+    <p class="bonjour">Bonjour <span id="cNom"></span></p>
+    <div class="anneau" aria-label="Points du client">
+      <svg viewBox="0 0 130 130" aria-hidden="true"><circle class="piste" cx="65" cy="65" r="54" fill="none" stroke-width="12"/><circle class="plein" id="cAnneau" cx="65" cy="65" r="54" fill="none" stroke-width="12" stroke-dasharray="0 340" transform="rotate(-90 65 65)"/></svg>
+      <div class="anneauTxt"><span id="cPoints">0</span><small>sur <span id="cSeuil">100</span> points</small></div>
+    </div>
+    <div class="barre cache"><div id="cBarre" style="width:0%"></div></div><!-- modèle « A » (barre), gardé de côté -->
     <div class="reste" id="cReste"></div>
     <div class="recompense cache" id="cRecompense"></div>
     <div id="cBons"></div>
     <button class="btn vert cache" id="bUtiliser" style="font-size:20px;padding:16px">✓ Réduction faite · remettre à 0</button>
     <p class="note cache" id="zoneErreurReduc" style="text-align:center">Erreur ? <a class="lien" id="bAnnulerReduc">Annuler la réduction</a></p>
-    <div class="ligne" id="zoneAjout">
+    <div class="ligne avecOption" id="zoneAjout">
       <button class="btn principal" id="bAjouter">+10 points</button>
-      <button class="btn principal cache" id="bAjouterGros">+20 points</button>
+      <button class="btn optionGros cache" id="bAjouterGros">+20 points</button>
     </div>
     <div id="msgClient"></div>
     <button class="btn vert cache" id="bValider" style="font-size:20px;padding:16px">✓ Valider</button>
     <button class="btn gris" id="bFermer">Retour à l'accueil sans ajouter de points</button>
     <p class="note cache" id="zoneErreur" style="text-align:center">Erreur ? <a class="lien" id="bRetirer">Annuler ces points</a></p>
+    <p class="tel" id="cTel"></p>
     <div class="histo" id="cHisto"></div>
     <p class="note"><span id="cAccord"></span> · <a class="lien" id="bAccord">modifier</a></p>
     <p class="note"><a class="lien" id="bRenommer">Modifier le nom</a> · <a class="lien" id="bEmailClient">E-mail</a> · <a class="lien" id="bSupprimer">Supprimer ce client</a></p>
@@ -1412,6 +1432,8 @@ function normaliser(t){
   return n.replace(/\D/g,"");
 }
 const joli = n => n.length===10 ? n.replace(/(\d{2})(?=\d)/g,"$1 ") : n;
+// Fiche client : seuls les 2 premiers et les 4 derniers chiffres (les autres clients de la file ne voient pas tout le numéro)
+const telMasque = n => (n && n.length===10) ? n.slice(0,2) + " •• •• " + n.slice(6,8) + " " + n.slice(8) : (n || "");
 // Comptes sans e-mail : un identifiant choisi (ex. « thibonne ») ; adresse interne, jamais utilisée pour écrire
 const SANS_EMAIL = "@id.reviens-stp.fr";
 const sansEmail = e => (e || "").toLowerCase().endsWith(SANS_EMAIL);
@@ -3107,9 +3129,9 @@ const aBonus = () => SESSION.commerce.points_bonus != null && SESSION.commerce.m
 const euros = m => Number(m).toLocaleString("fr-FR", {maximumFractionDigits:2}) + " €";
 function boutonsPoints(normal, gros, prefixe){
   const c = SESSION.commerce;
-  normal.innerHTML = aBonus() ? `${prefixe}+${c.points_par_passage} points<small>panier normal</small>` : `${prefixe}+${c.points_par_passage} points`;
+  normal.innerHTML = `${prefixe}+${c.points_par_passage} points`;
   gros.classList.toggle("cache", !aBonus());
-  if (aBonus()) gros.innerHTML = `${prefixe}+${c.points_bonus} points<small>panier dès ${euros(c.montant_bonus)}</small>`;
+  if (aBonus()) gros.textContent = `Option gros panier (dès ${euros(c.montant_bonus)}) : +${c.points_bonus} points`;
 }
 
 // ---------- Thèmes et animation ----------
@@ -3508,7 +3530,7 @@ async function chercher(){
     const bSms = Number(SESSION && SESSION.commerce && SESSION.commerce.bonus_accord_sms) || 0;
     $("caseAccordNouveau").classList.toggle("bonusSms", bSms > 0); $("bonusSmsTxt").classList.toggle("cache", !bSms);
     $("bonusSmsTxt").textContent = bSms ? `🎁 +${bSms} points si vous acceptez de recevoir les promotions par SMS` : "";
-    boutonsPoints($("bCreer"), $("bCreerGros"), aBonus() ? "" : "Créer la carte · ");
+    boutonsPoints($("bCreer"), $("bCreerGros"), "Créer la carte · ");
     $("blocNouveau").classList.remove("cache");
     message("msgAccueil", `Aucune carte pour le ${joli(n)}.`, "info");
     $("nomNouveau").focus();
@@ -3562,7 +3584,7 @@ $("propositions").addEventListener("click", e=>{
 });
 $("tel").addEventListener("input", majPropositions);
 // Le clavier se cache quand une fiche client (ou « nouveau client ») est ouverte, et revient ensuite
-function majPave(){ $("pave").classList.toggle("cache", !$("blocClient").classList.contains("cache") || !$("blocNouveau").classList.contains("cache")); majPropositions(); }
+function majPave(){ $("pave").classList.toggle("cache", !$("blocClient").classList.contains("cache") || !$("blocNouveau").classList.contains("cache")); $("ecranAccueil").classList.toggle("ficheOuverte", !$("blocClient").classList.contains("cache")); majPropositions(); }
 new MutationObserver(majPave).observe($("blocClient"), {attributes:true, attributeFilter:["class"]});
 new MutationObserver(majPave).observe($("blocNouveau"), {attributes:true, attributeFilter:["class"]});
 
@@ -3599,13 +3621,16 @@ async function ouvrirClient(c, ajoute = false){
   $("bFermer").classList.toggle("cache", ajoute);
   $("zoneErreurReduc").classList.add("cache");
   const r = SESSION.commerce;
-  $("cNom").textContent = c.nom || "Client";
+  $("cNom").textContent = c.nom || "👋";
   $("bEmailClient").textContent = c.email ? "✉️ " + c.email : "Ajouter un e-mail";
-  $("cTel").textContent = joli(c.telephone) + " · " + pluriel(c.visites, "passage") + (c.visites ? " (" + parMoisFr(c) + " par mois)" : "") +
+  $("cTel").textContent = telMasque(c.telephone) + " · " + pluriel(c.visites, "passage") + (c.visites ? " (" + parMoisFr(c) + " par mois)" : "") +
     (c.recompenses ? " · " + pluriel(c.recompenses, "réduction") + " utilisée" + (c.recompenses>1?"s":"") : "");
   $("cPoints").textContent = c.points;
   $("cSeuil").textContent = r.seuil;
   $("cBarre").style.width = Math.min(100, c.points / r.seuil * 100) + "%";
+  const arc = Math.round(Math.min(1, c.points / r.seuil) * 339.3 * 10) / 10;
+  $("cAnneau").setAttribute("stroke-dasharray", arc + " 340");
+  $("cAnneau").setAttribute("stroke-linecap", arc > 0 ? "round" : "butt");
   boutonsPoints($("bAjouter"), $("bAjouterGros"), "");
   const atteint = c.points >= r.seuil;
   $("cRecompense").classList.toggle("cache", !atteint);
@@ -3627,6 +3652,7 @@ async function ouvrirClient(c, ajoute = false){
   afficherBons(c);
   $("cAccord").textContent = c.accord_sms ? `✅ Accepte les SMS (depuis le ${jourFr(c.accord_sms_le)})` : "❌ N'a pas accepté les SMS";
   $("blocClient").classList.remove("cache");
+  try{ window.scrollTo(0, 0); }catch(e){}
   try{
     const h = await API.historique(c.id);
     const recent = h.find(m => m.type === "points" && Date.now() - new Date(m.le) < DELAI_DOUBLE);
