@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="100">
+<meta name="app-version" content="101">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1133,11 +1133,11 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <details class="carte compte" id="carteParrain">
     <summary>
       <span class="cIcone">🤝</span>
-      <span class="cTexte"><b>Parrainer un commerçant</b><small>1 mois offert pour vous et pour lui</small></span>
+      <span class="cTexte"><b>Parrainer un commerçant</b><small>Des SMS offerts pour vous et pour lui</small></span>
       <span class="cFleche" aria-hidden="true">›</span>
     </summary>
     <div class="reglCorps">
-    <p class="note">Présentez Reviens STP à un commerçant que vous connaissez : son <b>1er mois est offert</b>, et vous gagnez <b>1 mois offert</b> dès qu'il paie sa première facture. Pas de limite : 12 commerces présentés, un an gratuit.</p>
+    <p class="note">Présentez Reviens STP à un commerçant que vous connaissez : il reçoit <b>125 SMS offerts</b> dès son inscription (sa première promo). Et vous, plus vous présentez de commerces, plus vous gagnez, dès que chacun paie sa première facture :<br>1er commerce : <b>125 SMS offerts</b> · 2e : <b>250 SMS offerts</b> · 3e : 🏆 <b>1 mois d'abonnement offert</b> (49 €). Puis ça recommence.</p>
     <div id="parContenu"><p class="note">Chargement…</p></div>
     <div id="msgParrain"></div>
     </div>
@@ -1399,7 +1399,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <thead><tr><th>Nouveau commerce</th><th>Présenté par</th><th class="n">Inscrit le</th><th class="n">1re facture payée</th></tr></thead>
       <tbody id="gParrains"></tbody>
     </table></div>
-    <p class="note">Le nouveau commerce a son 1er mois offert dès le départ. Quand il a payé sa première facture, touchez « 1re facture payée » : la prochaine facture de celui qui l'a présenté passe à 0 €. Les mois offerts comptent dans l'année (pas d'année à 13 mois).</p>
+    <p class="note">Le nouveau commerce reçoit 125 SMS offerts dès son inscription avec le code (automatique). Quand il a payé sa première facture, touchez « 1re facture payée » : celui qui l'a présenté reçoit 125 SMS (1er filleul payant), 250 SMS (2e) ou 1 mois offert (3e), puis ça recommence. Les SMS sont automatiques ; pour le mois (🏆), mettez sa prochaine facture à 0 € dans Stripe. Les mois offerts comptent dans l'année (pas d'année à 13 mois).</p>
   </div>
   <div class="carte" id="carteVendeurs">
     <h2>🧑‍💼 Vendeurs</h2>
@@ -1834,6 +1834,8 @@ function demoVeille(){
 function apiDemo(){
   const CLE = "fidelite_demo_v2";
   let D;
+  // parrainage (démo) : la Boulangerie d'exemple a déjà payé, son parrain a reçu 125 SMS
+  const parDemo = () => { D.parValide = D.parValide || {ex1:new Date(Date.now()-10*864e5).toISOString()}; D.parRec = D.parRec || {ex1:"sms125"}; };
   demoNouvelleSeance();
   try{ D = JSON.parse(localStorage.getItem(CLE)); }catch(e){}
   if (!D || !D.commerce) D = demoExemple();
@@ -2048,12 +2050,16 @@ function apiDemo(){
     async carteEnregistree(){},
     async adminContratPreparer(){ throw new Error("Pas de contrat en mode démo"); },
     async adminContratAnnuler(){},   // démo commerçant : pas d'espace gérant
-    // Parrainage (démo) : deux commerces fictifs présentés, dont un qui a payé sa première facture
+    // Parrainage (démo) : deux commerces fictifs présentés, dont un qui a payé sa première facture (récompense : 125 SMS)
     async monParrainage(){
       const j = n => new Date(Date.now()-n*864e5).toISOString();
+      parDemo();
+      const n = Object.values(D.parValide).filter(Boolean).length, rec = Object.values(D.parRec);
       return {code:"A1B2C3", parrain:D.parrain || null, mon_mois_valide:false, peut_saisir:!D.parrain,
-        filleuls:[{nom:"Fleuriste (exemple)", inscrit_le:j(12), valide_le:null}, {nom:"Boulangerie (exemple)", inscrit_le:j(40), valide_le:j(10)}],
-        mois_gagnes:1};
+        filleuls:[{nom:"Fleuriste (exemple)", inscrit_le:j(12), valide_le:D.parValide.ex2||null, recompense:D.parRec.ex2||null},
+                  {nom:"Boulangerie (exemple)", inscrit_le:j(40), valide_le:D.parValide.ex1||null, recompense:D.parRec.ex1||null}],
+        payants:n, sms_gagnes:rec.reduce((t,r)=>t + (r === "sms125" ? 125 : r === "sms250" ? 250 : 0), 0), sms_filleul:125,
+        mois_gagnes:rec.filter(r=>r === "mois").length, prochaine:PAR_ECHELLE[n % 3]};
     },
     async saisirParrain(code){
       if (!/^[0-9A-F]{6}$/.test(code)) throw new Error("Code inconnu : vérifiez les 6 caractères");
@@ -2062,9 +2068,9 @@ function apiDemo(){
     },
     async adminParrainages(){
       const j = n => new Date(Date.now()-n*864e5).toISOString();
-      D.parValide = D.parValide || {ex1:j(10)};
-      return [{filleul_id:"ex2", filleul:"Fleuriste (exemple)", parrain:D.commerce.nom, cree_le:j(12), valide_le:D.parValide.ex2||null},
-              {filleul_id:"ex1", filleul:"Boulangerie (exemple)", parrain:D.commerce.nom, cree_le:j(40), valide_le:D.parValide.ex1||null}];
+      parDemo();
+      return [{filleul_id:"ex2", filleul:"Fleuriste (exemple)", parrain:D.commerce.nom, cree_le:j(12), valide_le:D.parValide.ex2||null, recompense:D.parRec.ex2||null},
+              {filleul_id:"ex1", filleul:"Boulangerie (exemple)", parrain:D.commerce.nom, cree_le:j(40), valide_le:D.parValide.ex1||null, recompense:D.parRec.ex1||null}];
     },
     async adminContacts(){ return [{id:"demo", telephone:D.commerce.telephone || null}, {id:"ex1", telephone:"0600000101"}, {id:"ex2", telephone:null}]; },
     async smsEtat(){
@@ -2103,7 +2109,26 @@ function apiDemo(){
     async smsRecharger(m){ D.commerce.sms_solde = Math.round(((D.commerce.sms_solde || 0) + m) * 1000) / 1000; (D.sms_recharges = D.sms_recharges || []).push({montant:m, mode:"carte", cree_le:new Date().toISOString()}); sauver(); },
     async adminSms(id, actif){ if (id !== "demo") throw new Error("Commerce d'exemple"); D.commerce.sms_active = actif; sauver(); },
     async adminSmsSolde(id, m){ if (id !== "demo") throw new Error("Commerce d'exemple"); D.commerce.sms_solde = Math.max(0, Math.round(((D.commerce.sms_solde || 0) + m) * 100) / 100); (D.sms_recharges = D.sms_recharges || []).push({montant:m, mode:"manuel", cree_le:new Date().toISOString()}); sauver(); return D.commerce.sms_solde; },
-    async adminParrainValider(id, ok){ D.parValide = D.parValide || {}; D.parValide[id] = ok ? new Date().toISOString() : null; sauver(); },
+    // Démo : comme la vraie base, « 1re facture payée » donne au parrain 125 SMS, puis 250 SMS, puis 1 mois (et ça recommence) ; « Annuler » reprend les SMS
+    async adminParrainValider(id, ok){
+      parDemo();
+      if (!!D.parValide[id] === !!ok) return;
+      let m = 0;
+      if (ok){
+        const rec = PAR_ECHELLE[Object.keys(D.parValide).filter(k => D.parValide[k]).length % 3];
+        D.parValide[id] = new Date().toISOString(); D.parRec[id] = rec;
+        m = rec === "sms125" ? 125 : rec === "sms250" ? 250 : 0;
+      } else {
+        m = -(D.parRec[id] === "sms125" ? 125 : D.parRec[id] === "sms250" ? 250 : 0);
+        D.parValide[id] = null; D.parRec[id] = null;
+      }
+      if (m){
+        const e = Math.round(m * SMS_PRIX * 100) / 100;
+        D.commerce.sms_solde = Math.max(0, Math.round(((D.commerce.sms_solde || 0) + e) * 100) / 100);
+        (D.sms_recharges = D.sms_recharges || []).push({montant:e, mode:"parrainage", cree_le:new Date().toISOString()});
+      }
+      sauver();
+    },
     // Vendeurs (démo) : Raphaël, qui a apporté la boulangerie d'exemple
     async listeVendeurs(){ return vendeursDemo().filter(x => x.actif).map(x => ({id:x.id, nom:x.nom})).sort((a,b)=>a.nom.localeCompare(b.nom)); },
     async adminVendeurs(){
@@ -2446,7 +2471,7 @@ async function afficherSms(){
   $("smsPrixTxt").textContent = `${(SMS_PRIX * 100).toLocaleString("fr-FR", {maximumFractionDigits:1})} centimes`;
   RECH = null; $("smsRechAutre").value = ""; message("msgSmsRech", "");
   $("smsRechHisto").innerHTML = SMS_ETAT && (SMS_ETAT.recharges || []).length ? "Dernières recharges : " + SMS_ETAT.recharges.slice(0, 5)
-    .map(r=>`${dateCourte(r.cree_le)} ${Number(r.montant) > 0 ? "+" : ""}${eurosSms(Number(r.montant))}${r.mode === "manuel" ? " (support)" : r.mode === "rembourse" ? " (SMS non partis, remboursés)" : ""}`).join(" · ") : "";
+    .map(r=>`${dateCourte(r.cree_le)} ${Number(r.montant) > 0 ? "+" : ""}${eurosSms(Number(r.montant))}${r.mode === "manuel" ? " (support)" : r.mode === "rembourse" ? " (SMS non partis, remboursés)" : r.mode === "parrainage" ? " (🤝 parrainage)" : ""}`).join(" · ") : "";
   majAvisPrix();
   const e = SMS_ETAT;
   $("smsBandeau").innerHTML = DEMO ? "🎬 <b>Démo</b> : aucun SMS n'est vraiment envoyé. Essayez d'écrire une promo pour voir ce que reçoit le client."
@@ -3903,6 +3928,10 @@ function remplirReglages(){
   majResume();
 }
 // ---------- Parrainage entre commerçants ----------
+// Échelle du parrain (05/12/2026, choix de Dessi) : 1er filleul payant 125 SMS, 2e 250 SMS, 3e 1 mois offert, puis ça recommence.
+// Le filleul reçoit toujours 125 SMS offerts dès son inscription.
+const PAR_ECHELLE = ["sms125", "sms250", "mois"];
+const PAR_TEXTE = {sms125:"125 SMS offerts", sms250:"250 SMS offerts", mois:"1 mois offert"};
 function lienParrain(code){ return location.origin + location.pathname.replace(/[^/]*$/, "") + "presentation.html?parrain=" + code; }
 async function afficherParrainage(){
   const z = $("parContenu"); message("msgParrain","");
@@ -3922,11 +3951,13 @@ async function afficherParrainage(){
     </div>
     <div class="chiffres" style="margin-top:14px">
       <div class="chiffre"><b>${f.length}</b><span>${f.length > 1 ? "commerces présentés" : "commerce présenté"}</span></div>
-      <div class="chiffre"><b>${p.mois_gagnes}</b><span>${p.mois_gagnes > 1 ? "mois offerts gagnés" : "mois offert gagné"}</span></div>
+      <div class="chiffre"><b>${p.sms_gagnes || 0}</b><span>SMS offerts gagnés</span></div>
+      <div class="chiffre"><b>${p.mois_gagnes || 0}</b><span>${p.mois_gagnes > 1 ? "mois offerts gagnés" : "mois offert gagné"}</span></div>
     </div>
-    ${f.length ? `<ul class="parFil">${f.map(x=>`<li><span>${echapper(x.nom)}</span><span class="note">${x.valide_le ? "✓ 1 mois offert" : "en attente"}</span></li>`).join("")}</ul>` : ""}
-    ${f.length && payes < f.length ? `<p class="note">« En attente » : votre mois offert arrive quand ce commerce paie sa première facture.</p>` : ""}
-    ${p.parrain ? `<p class="note" style="margin-top:14px">Vous avez été présenté par <b>${echapper(p.parrain)}</b> : votre 1er mois est offert.</p>` : ""}
+    ${p.prochaine ? `<p class="note" style="text-align:center">${p.prochaine === "mois" ? "🏆" : "🎁"} Prochain commerce présenté : vous gagnez <b>${PAR_TEXTE[p.prochaine]}</b>.</p>` : ""}
+    ${f.length ? `<ul class="parFil">${f.map(x=>`<li><span>${echapper(x.nom)}</span><span class="note">${x.valide_le ? `✓ ${PAR_TEXTE[x.recompense] || "validé"}` : "en attente"}</span></li>`).join("")}</ul>` : ""}
+    ${f.length && payes < f.length ? `<p class="note">« En attente » : votre cadeau arrive quand ce commerce paie sa première facture.</p>` : ""}
+    ${p.parrain ? `<p class="note" style="margin-top:14px">Vous avez été présenté par <b>${echapper(p.parrain)}</b> : ${p.sms_filleul || 125} SMS offerts dans votre porte-monnaie SMS.</p>` : ""}
     ${p.peut_saisir ? `
       <label for="parSaisie" style="margin-top:16px">Un commerçant vous a présenté Reviens STP ? Entrez son code</label>
       <div class="parBtns"><input id="parSaisie" type="text" maxlength="6" placeholder="ex. 3F9A2C" autocapitalize="characters" autocomplete="off" style="flex:1 1 140px">
@@ -3936,7 +3967,7 @@ async function afficherParrainage(){
     catch(e){ prompt("Copiez ce lien :", lien); }
   };
   $("bParPartager").onclick = async ()=>{
-    const texte = `Je fidélise mes clients avec Reviens STP, une carte de fidélité simple sur tablette ou téléphone. Avec mon code ${p.code}, ton 1er mois est offert :`;
+    const texte = `Je fidélise mes clients avec Reviens STP, une carte de fidélité simple sur tablette ou téléphone. Avec mon code ${p.code}, tu reçois 125 SMS offerts pour ta première promo :`;
     if (navigator.share){ try{ await navigator.share({title:"Reviens STP", text:texte, url:lien}); }catch(e){} }
     else $("bParCopier").click();
   };
@@ -3971,7 +4002,7 @@ function etapesTuto(){
     {ecran:R, cible:"rThemes", titre:"Vos thèmes 🎨", texte:"Choisissez le décor et les couleurs qui ressemblent à votre commerce : boulangerie, pizzeria, charcuterie… Un thème sur mesure, avec votre logo et vos couleurs, est possible sur demande."},
     roue ? {ecran:R, cible:"carteRoue", titre:"Votre roue de la fortune 🎡", texte:"Vous choisissez tout : le texte des cadeaux, leurs chances de tomber, et tous les combien de passages la roue apparaît. Le règlement du jeu est prêt à imprimer."}
          : {ecran:R, titre:"La roue de la fortune 🎡", texte:"En option : tous les X passages, le client en caisse fait tourner une roue et gagne un cadeau. Vous choisissez entièrement les cadeaux, leurs chances et la fréquence. Pour l'activer, écrivez-nous au support 💬."},
-    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : son 1er mois est offert, et vous gagnez 1 mois offert dès qu'il paie sa première facture."});
+    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts. Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."});
   e.forEach((x, i)=> x.titre = `${i + 1}. ${x.titre}`);
   return [{titre:"Bienvenue 👋", texte:"En 1 minute, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
     ...e,
@@ -4195,12 +4226,12 @@ async function afficherParrainagesGerant(){
   try{ l = await API.adminParrainages(); }
   catch(e){ t.innerHTML = `<tr><td colspan="4" class="note">${echapper(e.message)}</td></tr>`; return; }
   t.innerHTML = l.map(x=>`<tr><td><b>${echapper(x.filleul)}</b></td><td>${echapper(x.parrain)}</td><td class="n">${jourFr(x.cree_le)}</td>
-      <td class="n">${x.valide_le ? `✓ ${jourFr(x.valide_le)}<br><button class="petitbtn" data-par="${x.filleul_id}" data-ok="0">Annuler</button>`
+      <td class="n">${x.valide_le ? `✓ ${jourFr(x.valide_le)}${x.recompense === "mois" ? `<br><b>🏆 mois offert au parrain : facture à 0 € dans Stripe</b>` : x.recompense ? `<br>${PAR_TEXTE[x.recompense]} au parrain` : ""}<br><button class="petitbtn" data-par="${x.filleul_id}" data-ok="0">Annuler</button>`
                                    : `<button class="petitbtn roue" data-par="${x.filleul_id}" data-ok="1">1re facture payée</button>`}</td></tr>`).join("")
     || `<tr><td colspan="4" class="note">Aucun parrainage pour l'instant.</td></tr>`;
   for (const b of t.querySelectorAll("button[data-par]")) b.onclick = async ()=>{
     const ok = b.dataset.ok === "1";
-    if (ok && !confirm("Ce commerce a bien payé sa première facture ? La prochaine facture de celui qui l'a présenté passe à 0 €.")) return;
+    if (ok && !confirm("Ce commerce a bien payé sa première facture ? Celui qui l'a présenté reçoit son cadeau (125 SMS, 250 SMS ou 1 mois offert selon son nombre de filleuls).")) return;
     try{ await API.adminParrainValider(b.dataset.par, ok); }catch(e){ alert(e.message); }
     afficherParrainagesGerant();
   };
