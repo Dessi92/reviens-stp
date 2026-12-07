@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="101">
+<meta name="app-version" content="102">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -720,7 +720,20 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <div class="grZone cache" id="finGraphe"></div>
     <p id="finPhrase" class="finPhrase"></p>
     <p class="note" id="finNote"></p>
+    <button class="btn gris" id="bFinMois" type="button" style="width:100%;margin-bottom:8px">📅 Bilan du mois dernier</button>
     <button class="btn principal" id="bFinOk" style="width:100%">Bonne soirée ! 👋</button>
+  </div>
+</div>
+<div id="moisFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="moisTitre">
+  <div class="boite" style="text-align:center">
+    <div class="finLune" aria-hidden="true">📅</div>
+    <h2 id="moisTitre" style="margin:4px 0 0">Votre bilan du mois</h2>
+    <p class="note" id="moisDate" style="margin:2px 0 10px"></p>
+    <p id="moisPhrase" class="finPhrase" style="font-size:19px;margin:4px 0 12px"></p>
+    <div class="finChiffres" id="moisChiffres"></div>
+    <p id="moisPlus" style="font-size:16px;margin:12px 0 4px"></p>
+    <p class="note" id="moisNote"></p>
+    <button class="btn principal" id="bMoisOk" style="width:100%">Merci ! 👍</button>
   </div>
 </div>
 <div id="palierFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="palierTitre">
@@ -1145,11 +1158,12 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <details class="carte compte" id="carteBilan">
     <summary>
       <span class="cIcone">📊</span>
-      <span class="cTexte"><b>Mon bilan</b><small>Passages et nouveaux clients : aujourd'hui, 7 jours, 30 jours, 6 mois</small></span>
+      <span class="cTexte"><b>Mon bilan</b><small>Passages et nouveaux clients : aujourd'hui, 7 jours, 30 jours, 6 mois, mois dernier</small></span>
       <span class="cFleche" aria-hidden="true">›</span>
     </summary>
     <div class="reglCorps">
     <button class="btn principal" id="bVoirBilan" type="button">📊 Voir mon bilan</button>
+    <button class="btn gris" id="bVoirBilanMois" type="button">📅 Bilan du mois dernier</button>
     <label class="case"><input type="checkbox" id="rBoutonBilan"> <span>Afficher le bouton « 🌙 Fermer la journée » sur l'accueil de cette tablette</span></label>
     <p class="note">Le bilan est facultatif : le regarder ou non ne change aucun chiffre. Il est recalculé à chaque fois, et celui du jour compte seulement depuis minuit (jamais la veille, même si la journée d'hier n'a pas été « fermée »).</p>
     </div>
@@ -1479,6 +1493,26 @@ const debutMois = () => { const d = new Date(); return new Date(d.getFullYear(),
 const finMoisFr = iso => { const d = new Date(iso); return new Date(d.getFullYear(), d.getMonth()+1, 0).toLocaleDateString("fr-FR", {day:"numeric", month:"long"}); };
 const debutJour = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const joursAvant = k => { const d = debutJour(); d.setDate(d.getDate() - k); return d; };   // minuit, il y a k jours (heure de la tablette)
+const moisDebut = (k, maintenant = new Date()) => new Date(maintenant.getFullYear(), maintenant.getMonth() - k, 1);   // 1er du mois, il y a k mois
+// Bilan du mois dernier (même règle que la fonction bilan_mois de la base) : passages, clients revenus (inscrits avant le mois
+// et repassés, ou nouveaux du mois revenus une 2e fois),
+// nouveaux, réductions, clients ayant reçu un SMS et, parmi eux, revenus dans les 15 jours ; « avant » = le mois d'avant
+function calculBilanMois(clients, mouvements, envois, creeLe, maintenant = new Date()){
+  const cree = new Map(clients.map(c => [c.id, new Date(c.cree_le)]));
+  const chiffres = (de, a) => {
+    const dans = d => d && new Date(d) >= de && new Date(d) < a;
+    const pass = mouvements.filter(m => m.type === "points" && dans(m.le));
+    const recus = envois.filter(e => e.client_id != null && dans(e.envoye_le));
+    const revenusSms = new Set(recus.filter(e => { const t = new Date(e.envoye_le).getTime();
+      return mouvements.some(m => m.client_id === e.client_id && m.type === "points" && new Date(m.le).getTime() > t && new Date(m.le).getTime() <= t + 15 * 864e5); }).map(e => e.client_id));
+    const nb = new Map(); pass.forEach(m => nb.set(m.client_id, (nb.get(m.client_id) || 0) + 1));   // la création de la carte = 1er passage
+    return {passages:pass.length, revenus:[...nb].filter(([id, k]) => cree.get(id) < de || k >= 2).length,
+            nouveaux:clients.filter(c => dans(c.cree_le)).length, reductions:mouvements.filter(m => m.type === "reduction" && dans(m.le)).length,
+            sms_clients:new Set(recus.map(e => e.client_id)).size, sms_revenus:revenusSms.size};
+  };
+  const m0 = moisDebut(0, maintenant), m1 = moisDebut(1, maintenant), m2 = moisDebut(2, maintenant);
+  return {...chiffres(m1, m0), mois:m1.toISOString(), cree_le:creeLe || null, avant:!creeLe || new Date(creeLe) <= m2 ? chiffres(m2, m1) : null};
+}
 // Habituel : moyenne des mêmes jours des semaines d'avant où il y a eu au moins un passage (jours fermés exclus), s'il y en a au moins 2
 function habituel(avant){
   const ouverts = (avant || []).filter(x => x.passages > 0);
@@ -1734,6 +1768,8 @@ function apiSupabase(sb){
     async adminBilan(n){ return v(await sb.rpc("admin_bilan_jour", {p_jours:n})); },
     // Barres du graphique (par heure, jour ou semaine) : son commerce, ou n'importe lequel pour le gérant
     async courbe(n, id){ return v(await sb.rpc("bilan_courbe", {p_jours:n, p_commerce:id || null})); },
+    // Bilan du mois dernier (comptages seulement) : son commerce, ou n'importe lequel pour le gérant
+    async bilanMois(id){ return v(await sb.rpc("bilan_mois", {p_commerce:id || null})); },
     async rechargerCommerce(){ return v(await sb.from("commerces").select("*").eq("id", SESSION.commerce.id).single()); },
     // Support
     async supEnvoyer(texte){ v(await sb.from("messages_support").insert({texte})); },
@@ -2010,6 +2046,15 @@ function apiDemo(){
       const valide = !D.commerce.cree_le || new Date(D.commerce.cree_le) <= joursAvant(2 * n - 1);
       return S.map(x => { const c = compte(x.de, x.a), a = valide ? compte(x.de_av, x.a_av) : [null, null, null];
         return {debut:x.de.toISOString(), passages:c[0], nouveaux:c[1], reductions:c[2], passages_avant:a[0], nouveaux_avant:a[1], reductions_avant:a[2], jours_ref:null}; });
+    },
+    async bilanMois(id){
+      if (id && id !== "demo"){   // commerces d'exemple de l'espace gérant : chiffres inventés mais stables
+        const k = id === "ex1" ? 1 : 0.15, x = f => Math.round(f * k);
+        return {mois:moisDebut(1).toISOString(), cree_le:moisDebut(6).toISOString(), passages:x(212), revenus:x(96), nouveaux:x(31), reductions:x(14), sms_clients:x(40), sms_revenus:x(11),
+                avant:{passages:x(190), revenus:x(85), nouveaux:x(28), reductions:x(12), sms_clients:0, sms_revenus:0}};
+      }
+      const envois = (D.sms_lots || []).flatMap(l => (l.clients || []).map(c => ({client_id:c, envoye_le:l.envoye_le})));
+      return calculBilanMois(D.clients, D.mouvements, envois, D.commerce.cree_le);
     },
     async adminBilan(n){
       // Les commerces d'exemple prennent leurs totaux dans leurs barres : la ligne et leur bilan affichent les mêmes chiffres
@@ -3327,7 +3372,9 @@ function reperesBilan(n, l){
 }
 let jetonBilan = 0;
 // cible : un commerce choisi par le gérant ({id, nom}) ; sinon le commerce connecté
+let CIBLE_FIN = null;   // commerce du bilan ouvert (gérant), repris par « Bilan du mois dernier »
 async function fermerJournee(n = 1, cible = null){
+  CIBLE_FIN = cible;
   const per = PERIODES[n], jeton = ++jetonBilan, jourNom = new Date().toLocaleDateString("fr-FR", {weekday:"long"});
   $("finTitre").textContent = per.titre;
   ongletsBilan($("finOnglets"), n, k => fermerJournee(k, cible));
@@ -3398,6 +3445,74 @@ $("bFinJournee").onclick = ()=> occupe($("bFinJournee"), () => fermerJournee(1))
 $("bVoirBilan").onclick = ()=> occupe($("bVoirBilan"), () => fermerJournee(1));
 $("bFinOk").onclick = ()=>{ $("finFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); };
 
+// ---------- Bilan du mois dernier (07/12/2026) : montrer au commerçant ce que Reviens STP lui rapporte ----------
+// Proposé sur la tablette du 1er au 15 du mois (un petit message par jour, jusqu'à ce qu'il soit ouvert), et toujours
+// disponible dans « Mon bilan » et dans la fenêtre du bilan. Le gérant voit le même bilan pour chaque commerce.
+let CIBLE_MOIS = null, jetonMois = 0;
+const dateMois = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + "T12:00:00") : new Date(d);   // « 2026-11-01 » de la base : jour à l'heure de la tablette
+const nomMois = d => dateMois(d).toLocaleDateString("fr-FR", {month:"long"});
+const cleBilanMoisVu = () => `reviens_bilan_mois_vu_${SESSION && SESSION.commerce ? SESSION.commerce.id : ""}_${moisDebut(1).getFullYear()}-${moisDebut(1).getMonth() + 1}`;
+// Textes du bilan (sans rien toucher à la page : testé tel quel)
+function texteBilanMois(b){
+  const m = nomMois(b.mois), ma = nomMois(moisDebut(1, dateMois(b.mois))), en = "en ";
+  const per = {que:`qu'en ${ma}`, comme:`comme en ${ma}`};
+  const n = x => Number(x) || 0, av = b.avant;
+  let phrase;
+  if (n(b.revenus) > 1) phrase = `🎉 ${n(b.revenus)} clients fidèles sont revenus chez vous ${en}${m}.`;
+  else if (n(b.revenus) === 1) phrase = `🎉 1 client fidèle est revenu chez vous ${en}${m}.`;
+  else if (n(b.passages)) phrase = `${pluriel(n(b.passages), "passage")} enregistré${n(b.passages) > 1 ? "s" : ""} ${en}${m} : vos premiers clients fidèles arrivent !`;
+  else phrase = `Pas de passage enregistré ${en}${m}.`;
+  const tuiles = [[n(b.revenus), "client revenu", "clients revenus", av && n(av.revenus)],
+                  [n(b.passages), "passage", "passages", av && n(av.passages)],
+                  [n(b.nouveaux), "nouveau client", "nouveaux clients", av && n(av.nouveaux)]]
+    .map(([v, mot, motP, ref]) => ({v, mot:v > 1 ? motP : mot, comp:comparerHabituel(v, av ? ref : null, per)}));
+  const plus = [];
+  if (n(b.sms_clients)) plus.push(`📱 ${pluriel(n(b.sms_clients), "client")} ${n(b.sms_clients) > 1 ? "ont" : "a"} reçu un de vos SMS : ${n(b.sms_revenus) > 1 ? `<b>${n(b.sms_revenus)} sont revenus</b>` : n(b.sms_revenus) ? "<b>1 est revenu</b>" : "aucun n'est encore revenu"} dans les 15 jours.`);
+  if (n(b.reductions)) plus.push(`🎁 ${n(b.reductions) > 1 ? `${n(b.reductions)} récompenses données` : "1 récompense donnée"} à vos clients fidèles.`);
+  const notes = ["« Clients revenus » : clients inscrits avant le mois et repassés pendant le mois, plus les nouveaux clients du mois revenus une 2e fois."];
+  if (b.cree_le && new Date(b.cree_le) > dateMois(b.mois)) notes.push(`Compte créé le ${jourFr(b.cree_le)} : bilan depuis cette date.`);
+  else if (!av) notes.push(`Pas de comparaison avec ${ma} : le compte est plus récent.`);
+  else notes.push(`Comparé à ${ma}.`);
+  return {mois:m, phrase, tuiles, plus, notes};
+}
+async function ouvrirBilanMois(cible = null){
+  const jeton = ++jetonMois; CIBLE_MOIS = cible;
+  $("moisTitre").textContent = "Votre bilan du mois"; $("moisDate").textContent = cible ? cible.nom : SESSION.commerce.nom;
+  $("moisPhrase").textContent = "Calcul du bilan…"; $("moisChiffres").innerHTML = ""; $("moisPlus").innerHTML = ""; $("moisNote").textContent = "";
+  $("bMoisOk").textContent = cible ? "Fermer" : "Merci ! 👍";
+  $("moisFond").classList.remove("cache");
+  let b;
+  try{ b = await API.bilanMois(cible && cible.id); }
+  catch(e){
+    if (jeton !== jetonMois) return;
+    $("moisPhrase").textContent = RESEAU_KO(e) ? "📴 Pas d'internet : le bilan s'affichera dès que le Wi-Fi revient."
+      : /bilan_mois|function|schema cache/i.test(e.message) ? "Bientôt disponible." : e.message;
+    return;
+  }
+  if (jeton !== jetonMois) return;
+  const t = texteBilanMois(b);
+  $("moisTitre").textContent = `Votre bilan ${/^[aeiou]/.test(t.mois) ? "d'" : "de "}${t.mois}`;
+  $("moisPhrase").textContent = t.phrase;
+  $("moisChiffres").innerHTML = t.tuiles.map(x => `<div><b>${x.v}</b><span>${x.mot}</span>${x.comp.texte ? `<em class="${x.comp.sens}">${x.comp.texte}</em>` : ""}</div>`).join("");
+  $("moisPlus").innerHTML = t.plus.join("<br>");
+  $("moisNote").textContent = t.notes.join(" ") + (cible ? " Vue du gérant : c'est exactement le bilan que voit ce commerce." : "");
+  if (!cible){ try{ localStorage.setItem(cleBilanMoisVu(), "1"); }catch(e){} if (Number(b.revenus) > 0) fete(false); }
+}
+// Petit message « votre bilan est prêt » : du 1er au 15, une fois par jour, tant qu'il n'a pas été ouvert sur cette tablette
+async function rappelBilanMois(maintenant = new Date()){
+  if (!SESSION || !SESSION.commerce || ADMIN || maintenant.getDate() > 15) return false;
+  const jour = "reviens_bilan_mois_rappel";
+  try{ if (localStorage.getItem(cleBilanMoisVu()) || localStorage.getItem(jour) === maintenant.toDateString()) return false; }catch(e){ return false; }
+  try{ localStorage.setItem(jour, maintenant.toDateString()); }catch(e){}   // avant l'appel : une seule demande par jour, même sans passage
+  let b; try{ b = await API.bilanMois(); }catch(e){ try{ localStorage.removeItem(jour); }catch(x){} return false; }
+  if (!b || !Number(b.passages)) return false;
+  alerte(`📅 Votre bilan ${/^[aeiou]/.test(nomMois(b.mois)) ? "d'" : "de "}${nomMois(b.mois)} est prêt : touchez ici`, () => ouvrirBilanMois());
+  return true;
+}
+$("bMoisOk").onclick = ()=>{ $("moisFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache") && $("finFond").classList.contains("cache")) focusTel(); };
+$("bVoirBilanMois").onclick = ()=> ouvrirBilanMois();
+$("bFinMois").onclick = ()=> ouvrirBilanMois(CIBLE_FIN);
+
 // Espace gérant : tous les commerces, sur la même période
 let periodeGerant = 1, jetonGerant = 0;
 async function afficherBilanGerant(n = periodeGerant){
@@ -3452,9 +3567,22 @@ function alertesCommerces(l, heure = new Date().getHours()){
   }
   return a;
 }
+// Alerte « en baisse » (07/12/2026) : passages des 7 derniers jours tombés à la moitié (ou moins) des 7 jours d'avant,
+// pour un commerce qui en faisait au moins 10. Ceux déjà signalés « plus aucun passage depuis 4 jours » ne sont pas répétés.
+function alertesBaisse(l7){
+  const a = [];
+  for (const x of l7){
+    const ref = x.passages_ref == null ? null : Number(x.passages_ref), p = Number(x.passages) || 0;
+    const jours = x.derniere_activite ? Math.floor((Date.now() - new Date(x.derniere_activite)) / 864e5) : null;
+    if (ref == null || ref < 10 || p > ref / 2 || (jours != null && jours >= 4)) continue;
+    a.push(`📉 <b>${echapper(x.commerce)}</b> : ${pluriel(p, "passage")} ces 7 derniers jours, contre ${ref} les 7 jours d'avant. Un petit appel ou un passage en boutique ?`);
+  }
+  return a;
+}
 async function afficherAlertesGerant(){
   let l; try{ l = await API.adminBilan(1); }catch(e){ $("gAlertes").innerHTML = ""; return; }
-  const a = alertesCommerces(l);
+  let l7 = []; try{ l7 = await API.adminBilan(7); }catch(e){}
+  const a = [...alertesCommerces(l), ...alertesBaisse(l7)];
   $("gAlertes").innerHTML = a.map(t => `<div class="msg info alerteCommerce">${t}</div>`).join("");
 }
 
@@ -4512,7 +4640,7 @@ async function verifierNotifs(){
     const co = await API.rechargerCommerce();
     if (co && SESSION) for (const k of ["roue_active","roue","roue_compteur","roue_depuis","palier_roue"]) if (k in co) SESSION.commerce[k] = co[k];
   }catch(e){}
-  if (!ADMIN) return;
+  if (!ADMIN){ rappelBilanMois(); return; }   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour)
   try{
     const n = await API.adminSupNonLus();
     badge("badgeGerant", n);
