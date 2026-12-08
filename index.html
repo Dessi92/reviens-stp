@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="104">
+<meta name="app-version" content="105">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -386,6 +386,9 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .ctBtns{display:flex;gap:6px;flex-wrap:wrap}
   #rectCadre{width:100%;height:min(52vh,520px);border:1px solid var(--bord);border-radius:10px;background:#fff}
   #rectSig{width:100%;height:150px;display:block;touch-action:none;background:#fffdf8;border-radius:8px;cursor:crosshair}
+  #lettreCadre{width:100%;height:min(46vh,480px);border:1px solid var(--bord);border-radius:10px;background:#fff;margin-top:10px}
+  #lettreSig{width:100%;height:150px;display:block;touch-action:none;background:#fffdf8;border-radius:8px;cursor:crosshair}
+  .lettreChamps input{margin-bottom:2px}
   .rnLigne{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:6px 0}
   @media (max-width:560px){ .rnLigne{grid-template-columns:1fr} }
   .copieRoue .btn{margin:0;flex:1 1 220px;font-size:15px;padding:10px}
@@ -816,6 +819,34 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <button class="btn gris" id="bRectFermer">Fermer</button>
       <button class="btn principal aSigner" id="bRectSigner">✍️ Signer le rectificatif</button>
       <button class="btn principal" id="bRectImprimer">🖨️ Imprimer / PDF</button>
+    </div>
+    <p class="note aSigner" style="margin-bottom:0">Signature électronique (art. 1366 du Code civil). Sont enregistrés : le texte exact accepté, votre nom, la date et l'heure, l'appareil et sa connexion.</p>
+  </div>
+</div>
+<div id="lettreFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="lettreTitre">
+  <div class="boite contratBoite">
+    <h2 id="lettreTitre">Lettre pour votre nom d'expéditeur</h2>
+    <p class="note aSigner" style="margin-top:-4px">Pour que vos SMS arrivent au nom de <b id="lettreNomExp"></b>, l'opérateur demande une autorisation signée par votre commerce. Vérifiez vos informations, puis signez : c'est tout.</p>
+    <div class="aSigner lettreChamps">
+      <label for="lEtab">Nom de l'établissement</label><input id="lEtab" type="text" maxlength="120" autocomplete="organization">
+      <label for="lAdresse">Adresse de l'établissement</label><input id="lAdresse" type="text" maxlength="200" autocomplete="street-address">
+      <label for="lSiret">SIRET (14 chiffres, sur le Kbis)</label><input id="lSiret" type="text" maxlength="20" inputmode="numeric">
+      <label for="lNom">Votre nom et prénom</label><input id="lNom" type="text" maxlength="120" autocomplete="name">
+      <label for="lFonction">Votre fonction</label><input id="lFonction" type="text" maxlength="60" placeholder="ex. gérante">
+    </div>
+    <iframe id="lettreCadre" title="Texte de la lettre"></iframe>
+    <div class="aSigner">
+      <label class="case"><input type="checkbox" id="lettreLu"> <span><b>Lu et approuvé.</b> J'autorise Reviens STP à utiliser ce nom d'expéditeur pour mes SMS.</span></label>
+      <div class="sigZone">
+        <div class="sigTitre"><span>✍️ Signez ici avec le doigt</span><button type="button" id="bLettreEffacer">Effacer</button></div>
+        <canvas id="lettreSig"></canvas>
+      </div>
+    </div>
+    <div id="msgLettre"></div>
+    <div class="ligne">
+      <button class="btn gris" id="bLettreFermer">Fermer</button>
+      <button class="btn principal aSigner" id="bLettreSigner">✍️ Signer la lettre</button>
+      <button class="btn principal" id="bLettreImprimer">🖨️ Imprimer / PDF</button>
     </div>
     <p class="note aSigner" style="margin-bottom:0">Signature électronique (art. 1366 du Code civil). Sont enregistrés : le texte exact accepté, votre nom, la date et l'heure, l'appareil et sa connexion.</p>
   </div>
@@ -1717,6 +1748,21 @@ function apiSupabase(sb){
       return r.data;
     },
     async signerRectificatif(id, nom, signature){ return v(await sb.rpc("signer_rectificatif", {p_id:id, p_signataire:nom, p_signature:signature})); },
+    // Lettre d'autorisation pour le nom d'expéditeur SMS (08/12/2026) : texte fabriqué par la base
+    async lettreApercu(exp, infos){ return v(await sb.rpc("lettre_expediteur_apercu", {p_expediteur:exp, p_infos:infos})); },
+    async signerLettre(exp, infos, signature){ return v(await sb.rpc("signer_lettre_expediteur", {p_expediteur:exp, p_infos:infos, p_signature:signature})); },
+    async mesLettres(){
+      const r = await sb.from("lettres_expediteur").select("*").eq("commerce_id", SESSION.commerce.id).order("signe_le", {ascending:false});
+      if (r.error){ if (["42P01","PGRST205"].includes(r.error.code)) return []; throw traduire(r.error); }
+      return r.data;
+    },
+    async adminLettres(){
+      const r = await sb.from("lettres_expediteur").select("id,commerce_id,expediteur,signe_le").order("signe_le", {ascending:false});
+      if (r.error){ if (["42P01","PGRST205"].includes(r.error.code)) return []; throw traduire(r.error); }
+      return r.data;
+    },
+    async adminLettre(id){ return v(await sb.from("lettres_expediteur").select("*").eq("id", id).single()); },
+    async lettreInfos(){ const c = await this.monContrat(); return c && c.signe_le && c.infos ? c.infos : null; },
     async adminRectificatifs(){
       const r = await sb.from("contrats_rectificatifs").select("*").order("cree_le");
       if (r.error){ if (["42P01","PGRST205"].includes(r.error.code)) return []; throw traduire(r.error); }
@@ -2078,6 +2124,24 @@ function apiDemo(){
     async historique(id){ return copie(D.mouvements.filter(m=>m.client_id===id)).reverse().slice(0,30); },
     async estAdmin(){ return new URLSearchParams(location.search).has("gerant"); },
     async monContrat(){ return null; },
+    // Lettre d'autorisation (démo) : même texte que la base, gardé sur l'appareil
+    async lettreApercu(exp, infos){ if (!EXP_OK(exp)) throw new Error("Nom de l'expéditeur : 3 à 11 lettres ou chiffres, sans espace ni accent."); return lettreHtml(exp, lettreInfosPropres(infos), new Date()); },
+    async signerLettre(exp, infos, signature){
+      if (!EXP_OK(exp)) throw new Error("Nom de l'expéditeur : 3 à 11 lettres ou chiffres, sans espace ni accent.");
+      const i = lettreInfosPropres(infos);
+      if (!/^data:image\/png;base64,/.test(signature || "") || signature.length < 800) throw new Error("Signature manquante : signez avec le doigt dans le cadre.");
+      const le = new Date(), l = D.lettres = D.lettres || [];
+      const id = Math.max(0, ...l.map(x => x.id)) + 1;
+      l.unshift({id, commerce_id:"demo", expediteur:exp, infos:i, texte:lettreHtml(exp, i, le), signataire:i.signataire, signature,
+                 empreinte:"(démo : pas d'empreinte)", signe_le:le.toISOString(), ip:"démo", appareil:navigator.userAgent.slice(0, 300)});
+      D.commerce.sms = {...(D.commerce.sms || {}), expediteur_demande:exp};
+      if (SESSION && SESSION.commerce) SESSION.commerce.sms = {...(SESSION.commerce.sms || {}), expediteur_demande:exp};
+      sauver(); return id;
+    },
+    async mesLettres(){ return copie(D.lettres || []); },
+    async adminLettres(){ return (D.lettres || []).map(x => ({id:x.id, commerce_id:x.commerce_id, expediteur:x.expediteur, signe_le:x.signe_le})); },
+    async adminLettre(id){ const x = (D.lettres || []).find(y => y.id === Number(id)); if (!x) throw new Error("Lettre introuvable"); return copie(x); },
+    async lettreInfos(){ return null; },
     async contratModeles(){ return []; },
     async signerContrat(){ throw new Error("Pas de contrat en mode démo"); },
     async preparerMonContrat(){ throw new Error("Pas de contrat en mode démo"); },
@@ -2508,6 +2572,7 @@ async function afficherSms(){
   message("msgSms", ""); message("msgSmsPromo", "");
   $("smsChiffres").innerHTML = `<p class="note">Chargement…</p>`;
   let liste;
+  chargerMesLettres().then(()=>{ if (SESSION && SESSION.commerce) majSmsExpNote(); });
   try{ [SMS_ETAT, liste] = await Promise.all([API.smsEtat(), API.liste()]); }
   catch(e){ SMS_ETAT = null; liste = []; $("smsChiffres").innerHTML = `<p class="note">${echapper(e.message)}</p>`; }
   SMS_TOUS = liste || []; SMS_DEST = SMS_TOUS.filter(x=>x.accord_sms);
@@ -2561,8 +2626,9 @@ function majSmsExpNote(){
   if (v && !EXP_OK(v)) t = `<span class="att">${regle}</span>`;
   else if (ok && (!v || v === ok)) t = `✅ Vos SMS arrivent au nom de <b>« ${echapper(ok)} »</b>.`;
   else if (!v) t = `Vos SMS partent au nom de <b>« ${SMS_EXPEDITEUR} »</b>, avec le nom de votre commerce au début du message s'il n'y est pas. Vous pouvez demander votre propre nom ci-dessus (${regle.replace(".", "")}), puis « Enregistrer ».`;
-  else if (dem && v === dem) t = `⏳ <b>« ${echapper(dem)} »</b> demandé : Reviens STP le fait valider (en général en quelques minutes). En attendant, ${attente}.`;
-  else t = `${regle} Appuyez sur « Enregistrer » pour demander ce nom. En attendant, ${attente}.`;
+  else if (dem && v === dem && lettreSignee(dem)) t = `⏳ <b>« ${echapper(dem)} »</b> demandé, lettre d'autorisation signée ✓ : Reviens STP le fait valider auprès de l'opérateur. En attendant, ${attente}.`;
+  else if (dem && v === dem) t = `✍️ Pour <b>« ${echapper(dem)} »</b>, l'opérateur demande une lettre d'autorisation signée : appuyez sur « Enregistrer » pour la signer (30 secondes). En attendant, ${attente}.`;
+  else t = `${regle} Appuyez sur « Enregistrer » pour demander ce nom : vous signerez une courte lettre d'autorisation demandée par l'opérateur. En attendant, ${attente}.`;
   $("smsExpNote").innerHTML = t;
 }
 for (const id of ["smsRelActif","smsPresActif"]) $(id).addEventListener("change", majSmsApercus);
@@ -2581,9 +2647,24 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
   const exp = r.expediteur_demande;
   if (exp && !EXP_OK(exp)) return message("msgSms", "Nom de l'expéditeur : 3 à 11 lettres ou chiffres, sans espace ni accent (ex. Louise, MLouise).", "err");
   if (!exp || exp === SESSION.commerce.sms_expediteur) r.expediteur_demande = "";
-  try{ SESSION.commerce = await API.majCommerce(SESSION.commerce.id, {sms:r}); message("msgSms", r.expediteur_demande ? `✓ Enregistré. Nom d'expéditeur « ${r.expediteur_demande} » demandé.` : "✓ Relances enregistrées.", "ok"); majSmsExpNote(); majSmsApercus(); }
-  catch(e){ message("msgSms", e.message, "err"); }
+  // Nouveau nom (ou ancienne demande sans lettre) : la lettre d'autorisation signée fait la demande (08/12/2026)
+  const aSigner = r.expediteur_demande && !lettreSignee(r.expediteur_demande) ? r.expediteur_demande : "";
+  if (aSigner) r.expediteur_demande = (SESSION.commerce.sms || {}).expediteur_demande || "";   // la demande en cours ne bouge pas avant la signature
+  try{ SESSION.commerce = await API.majCommerce(SESSION.commerce.id, {sms:r}); }
+  catch(e){ return message("msgSms", e.message, "err"); }
+  majSmsExpNote(); majSmsApercus();
+  if (!aSigner) return message("msgSms", r.expediteur_demande ? `✓ Enregistré. Nom d'expéditeur « ${r.expediteur_demande} » demandé.` : "✓ Relances enregistrées.", "ok");
+  message("msgSms", `✓ Relances enregistrées. Il reste à signer la lettre pour « ${aSigner} ».`, "ok");
+  await ouvrirLettre(aSigner, async ok => {
+    if (!ok) return;
+    await chargerMesLettres(); $("smsExp").value = aSigner; majSmsExpNote();
+    message("msgSms", `✓ Lettre signée : nom d'expéditeur « ${aSigner} » demandé.`, "ok");
+  });
 });
+// Lettres d'autorisation déjà signées par ce commerce (pour ne pas la redemander)
+var MES_LETTRES = [];
+async function chargerMesLettres(){ try{ MES_LETTRES = await API.mesLettres(); }catch(e){ MES_LETTRES = []; } return MES_LETTRES; }
+function lettreSignee(exp){ return !!exp && (MES_LETTRES || []).some(l => l.expediteur === exp); }
 // ---------- Ciblage de la promo (25/11/2026) : recherche, raccourcis réglables par le commerce, filtres, tri,
 // cases à cocher (glisser le doigt sur les cases pour en cocher plusieurs). Seuls les clients cochés reçoivent la promo.
 const CIBLE = {sel:new Set(), groupe:null};
@@ -4349,6 +4430,7 @@ async function afficherGerant(){
     sp.textContent = x ? `📱 SMS ${x.sms_active ? "actifs" : "coupés"} · ${x.sms_mois} ce mois · porte-monnaie ${eurosSms(Number(x.sms_solde) || 0)} · expéditeur « ${x.sms_expediteur || SMS_EXPEDITEUR} »`
       + (x.expediteur_demande && x.expediteur_demande !== x.sms_expediteur ? ` · ⏳ demande « ${x.expediteur_demande} » à valider` : "") : "";
   }
+  afficherLettresGerant();
   PALIER_ADMIN = {};
   try{ for (const c of await API.adminPalierListe()) PALIER_ADMIN[c.id] = !!c.palier_roue; }catch(e){}
   for (const b of $("gListe").querySelectorAll("[data-palier]"))
@@ -5119,6 +5201,133 @@ async function afficherMesRectificatifs(){
       : `<p style="margin:10px 0 0">✍️ <b>Un rectificatif est à signer</b> : ${echapper(r.objet)}</p><button class="btn principal" data-rect="${r.id}">✍️ Lire et signer le rectificatif</button>`).join("");
   for (const b of z.querySelectorAll("[data-rect]")) b.onclick = ()=> ouvrirRectificatif(l.find(r => String(r.id) === b.dataset.rect));
   return l;
+}
+
+// ---------- Lettre d'autorisation du nom d'expéditeur SMS (08/12/2026, demande de Dessi) ----------
+// Brevo demande une « preuve de marque » (lettre signée sur papier à en-tête du commerce) pour un expéditeur comme « Terrine ».
+// Le commerce la signe au doigt quand il demande son nom ; le gérant est prévenu sur son téléphone et la télécharge (PDF).
+// lettreHtml : même texte que la base (lettre_expediteur_html), pour la démo.
+function lettreInfosPropres(x){
+  const i = {etablissement:String(x.etablissement || "").trim().slice(0, 120), adresse:String(x.adresse || "").trim().slice(0, 200),
+             siret:String(x.siret || "").replace(/\s/g, ""), signataire:String(x.signataire || "").trim().slice(0, 120), fonction:String(x.fonction || "").trim().slice(0, 60)};
+  if (!i.etablissement) throw new Error("Écrivez le nom de l'établissement.");
+  if (i.adresse.length < 5) throw new Error("Écrivez l'adresse de l'établissement.");
+  if (!siretValide(i.siret)) throw new Error("SIRET invalide : il faut exactement 14 chiffres (ils sont sur le Kbis).");
+  if (i.signataire.length < 3) throw new Error("Écrivez votre nom et prénom.");
+  if (i.fonction.length < 2) throw new Error("Écrivez votre fonction (ex. gérante).");
+  return i;
+}
+function lettreHtml(exp, i, le){
+  const e = echapper, d = new Date(le).toLocaleDateString("fr-FR", {timeZone:"Europe/Paris", day:"2-digit", month:"2-digit", year:"numeric"});
+  return `<div class="entete"><div class="nom">${e(i.etablissement)}</div>${e(i.adresse)}<br>SIRET : ${e(i.siret)}</div>`
+    + `<p class="droite">À l'attention de Brevo (Sendinblue SAS)<br>Service de vérification des ID d'expéditeur SMS</p>`
+    + `<p class="droite">Le ${d}</p>`
+    + `<p class="objet">Objet : autorisation d'utiliser l'ID d'expéditeur SMS « ${e(exp)} »</p>`
+    + `<p>Madame, Monsieur,</p>`
+    + `<p>Je soussigné(e) <b>${e(i.signataire)}</b>, ${e(i.fonction)} de <b>${e(i.etablissement)}</b> (SIRET ${e(i.siret)}), propriétaire du nom commercial utilisé, autorise <b>Reviens STP</b> `
+    + `(entreprise individuelle de Matthieu Gabarre, SIRET 132 688 987 00016, 27 rue Yves Kermen, 92100 Boulogne-Billancourt), `
+    + `qui gère notre programme de fidélité, à enregistrer et à utiliser l'ID d'expéditeur SMS « <b>${e(exp)}</b> » sur son compte Brevo.</p>`
+    + `<p>Cet ID servira uniquement à envoyer, pour le compte de ${e(i.etablissement)}, des SMS à nos propres clients qui ont donné leur accord : promotions de l'établissement et rappels de fidélité. `
+    + `Chaque SMS comporte la mention de désinscription « STOP ».</p>`
+    + `<p>Cette autorisation est valable jusqu'à ce que ${e(i.etablissement)} la retire par écrit auprès de Reviens STP.</p>`
+    + `<p>Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>`
+    + `<p class="droite"><b>${e(i.signataire)}</b><br>${e(i.fonction)}, ${e(i.etablissement)}</p>`;
+}
+const LETTRE_CSS = `<style>body{font-family:Georgia,"Times New Roman",serif;color:#1d1d1d;font-size:15px;line-height:1.55;margin:22px}
+  .entete{border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:22px;font-size:13px;color:#333}.entete .nom{font-size:21px;font-weight:bold;color:#111;margin-bottom:2px}
+  .droite{text-align:right}.objet{font-weight:bold;margin:22px 0 14px}.vide{color:#777;font-style:italic;text-align:center;margin-top:40px}
+  .preuve{border-top:2px solid #333;margin-top:22px;padding-top:10px;font-size:12.5px}.preuve img{max-width:240px;display:block;margin:6px 0}
+  @media print{body{margin:0}}</style>`;
+function lettreDoc(corps, l){
+  const preuve = l ? `<div class="preuve"><b>Signé électroniquement</b> par <b>${echapper(l.signataire)}</b>, pour ${echapper((l.infos || {}).etablissement || "le commerce")}, le <b>${echapper(cJourHeure(new Date(l.signe_le)))}</b> (heure du serveur), précédé de « Lu et approuvé ».
+      <img src="${l.signature}" alt="Signature">
+      Lettre n° ${l.id} · connexion : ${echapper(l.ip || "—")} · appareil : ${echapper(l.appareil || "—")}<br>
+      Empreinte SHA-256 : <span style="word-break:break-all">${echapper(l.empreinte || "")}</span></div>` : "";
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorisation expéditeur SMS</title>${LETTRE_CSS}</head><body>${corps}${preuve}</body></html>`;
+}
+let L_EXP = null, L_SIG = false, L_JETON = 0, L_FIN = null;
+const L_CHAMPS = {lEtab:"etablissement", lAdresse:"adresse", lSiret:"siret", lNom:"signataire", lFonction:"fonction"};
+function lettreSaisie(){ const i = {}; for (const [id, k] of Object.entries(L_CHAMPS)) i[k] = $(id).value; return i; }
+function lettreSigPreparer(){
+  const cv = $("lettreSig"), b = cv.getBoundingClientRect(), k = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
+  const g = cv.getContext("2d");
+  g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#1b2a6b";
+  L_SIG = false;
+  let enCours = false, dernier = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.onpointerdown = e => { enCours = true; dernier = pos(e); cv.setPointerCapture(e.pointerId); g.beginPath(); g.arc(dernier[0], dernier[1], 1.2, 0, 7); g.fillStyle = "#1b2a6b"; g.fill(); };
+  cv.onpointermove = e => { if (!enCours) return; const p = pos(e); g.beginPath(); g.moveTo(dernier[0], dernier[1]); g.lineTo(p[0], p[1]); g.stroke(); if (Math.hypot(p[0]-dernier[0], p[1]-dernier[1]) > 0.5) L_SIG = true; dernier = p; };
+  cv.onpointerup = cv.onpointercancel = () => { enCours = false; };
+}
+// Aperçu : le texte vient de la base (ou de la démo) ; tant qu'il manque une information, on dit laquelle
+let lettreMinuterie = null;
+function lettreApercuPlusTard(){ clearTimeout(lettreMinuterie); lettreMinuterie = setTimeout(lettreApercu, 350); }
+async function lettreApercu(){
+  const j = ++L_JETON;
+  let h;
+  try{ h = await API.lettreApercu(L_EXP, lettreSaisie()); }
+  catch(e){ h = `<p class="vide">La lettre apparaît ici dès que les informations au-dessus sont complètes.<br>${echapper(e.message)}</p>`; }
+  if (j === L_JETON) $("lettreCadre").srcdoc = lettreDoc(h, null);
+}
+// Ouvre la lettre à signer pour le nom « exp » ; fin(true) une fois signée
+async function ouvrirLettre(exp, fin){
+  L_EXP = exp; L_FIN = fin || null;
+  $("lettreTitre").textContent = `Lettre pour votre nom d'expéditeur « ${exp} »`;
+  $("lettreNomExp").textContent = `« ${exp} »`;
+  for (const el of document.querySelectorAll("#lettreFond .aSigner")) el.classList.remove("cache");
+  $("bLettreImprimer").classList.add("cache");
+  $("lettreLu").checked = false; message("msgLettre", "");
+  let i = null; try{ i = await API.lettreInfos(); }catch(e){}
+  i = i || {};
+  $("lEtab").value = i.etablissement || i.enseigne || (SESSION && SESSION.commerce && SESSION.commerce.nom) || "";
+  $("lAdresse").value = i.adresse || ""; $("lSiret").value = i.siret || "";
+  $("lNom").value = i.signataire || ""; $("lFonction").value = i.fonction || "";
+  $("lettreFond").classList.remove("cache");
+  requestAnimationFrame(lettreSigPreparer);
+  await lettreApercu();
+}
+// Montre une lettre signée (commerce ou gérant), avec « Imprimer / PDF »
+function voirLettre(l){
+  $("lettreTitre").textContent = `Lettre signée : expéditeur « ${l.expediteur} »`;
+  for (const el of document.querySelectorAll("#lettreFond .aSigner")) el.classList.add("cache");
+  $("bLettreImprimer").classList.remove("cache"); message("msgLettre", "");
+  $("lettreCadre").srcdoc = lettreDoc(l.texte, l);
+  L_FIN = null;
+  $("lettreFond").classList.remove("cache");
+}
+for (const id of Object.keys(L_CHAMPS)) $(id).addEventListener("input", lettreApercuPlusTard);
+$("bLettreEffacer").onclick = lettreSigPreparer;
+$("bLettreFermer").onclick = ()=>{ $("lettreFond").classList.add("cache"); $("lettreCadre").srcdoc = ""; const f = L_FIN; L_FIN = null; if (f) f(false); };
+$("bLettreImprimer").onclick = ()=>{ try{ $("lettreCadre").contentWindow.focus(); $("lettreCadre").contentWindow.print(); }catch(e){ alert("Impression impossible sur cet appareil."); } };
+$("bLettreSigner").onclick = ()=> occupe($("bLettreSigner"), async ()=>{
+  let i; try{ i = lettreInfosPropres(lettreSaisie()); }catch(e){ return message("msgLettre", e.message, "err"); }
+  if (!$("lettreLu").checked) return message("msgLettre", "Cochez « Lu et approuvé » pour signer.", "err");
+  if (!L_SIG) return message("msgLettre", "Signez avec le doigt dans le cadre en pointillés.", "err");
+  try{ await API.signerLettre(L_EXP, i, $("lettreSig").toDataURL("image/png")); }
+  catch(e){ return message("msgLettre", e.message, "err"); }
+  const f = L_FIN; L_FIN = null;
+  $("lettreFond").classList.add("cache"); $("lettreCadre").srcdoc = "";
+  if (SESSION && SESSION.commerce) SESSION.commerce.sms = {...(SESSION.commerce.sms || {}), expediteur_demande:L_EXP};
+  alerte(`✅ Lettre signée, merci ! Reviens STP s'occupe de faire valider « ${L_EXP} » auprès de l'opérateur.`);
+  if (f) f(true);
+});
+
+// Espace gérant : la dernière lettre signée de chaque commerce, à télécharger (PDF) pour Brevo
+async function afficherLettresGerant(){
+  for (const b of $("gListe").querySelectorAll(".bLettre")) b.remove();
+  let l = [];
+  try{ l = await API.adminLettres(); }catch(e){ return; }
+  const derniere = {};
+  for (const x of l) if (!derniere[x.commerce_id]) derniere[x.commerce_id] = x;   // déjà triées, la plus récente d'abord
+  for (const bs of $("gListe").querySelectorAll("button[data-sms]")){
+    const x = derniere[bs.dataset.sms]; if (!x) continue;
+    const b = document.createElement("button");
+    b.className = "petitbtn bLettre"; b.dataset.lettre = x.id;
+    b.textContent = `📄 Lettre « ${x.expediteur} » du ${jourFr(x.signe_le)} (PDF)`;
+    b.onclick = ()=> occupe(b, async ()=>{ try{ voirLettre(await API.adminLettre(x.id)); }catch(e){ alert(e.message); } });
+    bs.after(b);
+  }
 }
 
 // ---------- Espace gérant : tous les contrats, rangés par commerce ----------
