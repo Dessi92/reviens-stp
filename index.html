@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="103">
+<meta name="app-version" content="104">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1282,6 +1282,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <div class="carte">
     <h2>📣 Envoyer une promo</h2>
     <p class="note" style="margin-top:-6px">Un SMS aux clients que vous choisissez (tous, ou seulement certains). Idéal pour une offre du week-end, un nouveau produit, une fermeture…</p>
+    <p class="note" id="smsConseil">💡 <b>Conseil</b> : au plus <b>une promo par semaine</b>, même dans les périodes chargées (fêtes, rentrée…). Au-delà, c'est trop : vos clients se lassent et répondent STOP.</p>
     <div class="cibleTete" style="margin:4px 0 8px"><span class="cNum">1</span><b>Écrivez votre message</b></div>
     <textarea id="smsPromo" maxlength="400" placeholder="ex. Ce week-end chez {commerce} : -10 % sur les terrines maison !"></textarea>
     <div class="smsTags" data-cible="smsPromo"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button></div>
@@ -3514,6 +3515,26 @@ $("bMoisOk").onclick = ()=>{ $("moisFond").classList.add("cache"); if (!$("ecran
 $("bVoirBilanMois").onclick = ()=> ouvrirBilanMois();
 $("bFinMois").onclick = ()=> ouvrirBilanMois(CIBLE_FIN);
 
+// Rappel « première promo offerte » (08/12/2026, choix de Dessi) : le commerce a reçu ses 125 SMS de bienvenue,
+// n'a encore jamais envoyé de promo, il lui reste au moins 5 € et au moins 60 clients ont accepté les SMS
+// (≈ 100 clients enregistrés ; 60 clients × 2 SMS pour un message avec émojis = 120 SMS : ça passe encore).
+// Au plus une fois par semaine, 3 fois en tout.
+const PROMO_OFFERTE_MIN = 60, CLE_PROMO_OFFERTE = "reviens_promo_offerte_rappel";
+async function rappelPremierePromo(maintenant = new Date()){
+  if (!SESSION || !SESSION.commerce || ADMIN) return false;
+  let r = {n:0, le:0};
+  try{ r = Object.assign(r, JSON.parse(localStorage.getItem(CLE_PROMO_OFFERTE) || "{}")); }catch(e){}
+  if (r.n >= 3 || maintenant.getTime() - r.le < 7 * 864e5) return false;
+  let e; try{ e = await API.smsEtat(); }catch(x){ return false; }
+  if (!e || e.derniere_promo || Number(e.solde) < 5 || !(e.recharges || []).some(x => x.mode === "bienvenue")) return false;
+  let l; try{ l = await API.liste(); }catch(x){ return false; }
+  const n = (l || []).filter(c => c.accord_sms).length;
+  if (n < PROMO_OFFERTE_MIN) return false;
+  try{ localStorage.setItem(CLE_PROMO_OFFERTE, JSON.stringify({n:r.n + 1, le:maintenant.getTime()})); }catch(x){}
+  alerte(`🎁 Votre première promo est offerte : envoyez-la à vos ${n} clients qui acceptent les SMS (touchez ici)`, () => montrer("ecranSms"));
+  return true;
+}
+
 // Espace gérant : tous les commerces, sur la même période
 let periodeGerant = 1, jetonGerant = 0;
 async function afficherBilanGerant(n = periodeGerant){
@@ -4641,7 +4662,7 @@ async function verifierNotifs(){
     const co = await API.rechargerCommerce();
     if (co && SESSION) for (const k of ["roue_active","roue","roue_compteur","roue_depuis","palier_roue"]) if (k in co) SESSION.commerce[k] = co[k];
   }catch(e){}
-  if (!ADMIN){ rappelBilanMois(); return; }   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour)
+  if (!ADMIN){ if (!(await rappelBilanMois())) rappelPremierePromo(); return; }   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
   try{
     const n = await API.adminSupNonLus();
     badge("badgeGerant", n);
