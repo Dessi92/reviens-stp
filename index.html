@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="108">
+<meta name="app-version" content="109">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -586,10 +586,21 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note" id="lienOubli"><a class="lien" id="bOubli">Mot de passe oublié ?</a></p>
     <div id="msgConnexion"></div>
   </div>
+  <a class="btn gris" id="bEssayerDemo" href="?demo" style="display:block;text-align:center;text-decoration:none;margin-top:14px">🎬 Démo (avec code)</a>
 </main>
 
 <!-- ============ APPLICATION ============ -->
 <div id="fete" aria-hidden="true"></div>
+<div id="codeDemoFond" class="fond cache" style="z-index:80">
+  <div class="boite" style="text-align:center">
+    <h2>🎬 Démo Reviens STP</h2>
+    <p class="note">Entrez le code démo pour continuer.</p>
+    <input id="codeDemo" type="password" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code démo" style="text-align:center;font-size:22px">
+    <div id="msgCodeDemo"></div>
+    <button class="btn principal" id="bCodeDemo">Entrer dans la démo</button>
+    <a class="lien" href="./" style="display:inline-block;margin-top:10px">← Retour</a>
+  </div>
+</div>
 <div id="roueFond" class="fond cache">
   <div class="boite">
     <h2>🎡 Roue de la fortune !</h2>
@@ -1924,6 +1935,29 @@ function recommencerDemo(){ try{ localStorage.removeItem("fidelite_demo_v2"); }c
 // (nouvel onglet, appli rouverte, « Quitter la démo »), mais garde tout tant qu'on est dedans (clients créés, fiches…).
 // Repère : sessionStorage (vidé quand l'onglet ou l'appli est fermé). Et après 1 h sans servir, elle repart à zéro aussi.
 const DEMO_SESSION = "fidelite_demo_session", DEMO_PAUSE = "fidelite_demo_pause";
+// Démo protégée par un code (09/12/2026, demande de Dessi) : ouverte à tous depuis l'écran de connexion,
+// mais il faut le code une fois par tablette (gardé ensuite). Le compte fondateur entre sans code.
+// Pas de code sur un poste sans config (essai local). Seule l'empreinte du code est dans la page.
+const DEMO_CLE = "stp_demo_ok", DEMO_EMPREINTE = "86c5d9e2b9a6a3e262b9355d8b110f127f61552267ea3934dd934801047428c7";
+const DEMO_AVEC_CODE = DEMO && !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+async function empreinteCode(t){
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function demoDeverrouillee(){ try{ return localStorage.getItem(DEMO_CLE) === DEMO_EMPREINTE; }catch(e){ return false; } }
+function deverrouillerDemo(){ try{ localStorage.setItem(DEMO_CLE, DEMO_EMPREINTE); }catch(e){} }
+function demanderCodeDemo(){
+  return new Promise(ok => {
+    $("codeDemoFond").classList.remove("cache"); setTimeout(()=> $("codeDemo").focus(), 100);
+    const essayer = async ()=>{
+      const v = $("codeDemo").value.trim().toUpperCase();
+      if (v && await empreinteCode(v) === DEMO_EMPREINTE){ deverrouillerDemo(); $("codeDemoFond").classList.add("cache"); ok(); }
+      else { message("msgCodeDemo", "Code incorrect.", "err"); $("codeDemo").select(); }
+    };
+    $("bCodeDemo").onclick = essayer;
+    $("codeDemo").onkeydown = e => { if (e.key === "Enter") essayer(); };
+  });
+}
 function demoNouvelleSeance(){
   let deja = null; try{ deja = sessionStorage.getItem(DEMO_SESSION); }catch(e){}
   if (deja) return false;
@@ -3132,6 +3166,7 @@ async function demarrer(){
   // Site d'essai (base de test, sur le PC de Dessi) : bandeau orange pour ne jamais le confondre avec la vraie appli
   if (CFG.ESSAI){ const b = document.createElement("div"); b.className = "bandeauEssai"; b.textContent = "🧪 SITE D'ESSAI : base de test, aucun vrai client"; document.body.prepend(b); document.title = "🧪 ESSAI · " + document.title; }
   if (DEMO){
+    if (DEMO_AVEC_CODE && !demoDeverrouillee()) await demanderCodeDemo();
     $("bandeauDemo").classList.remove("cache"); $("bResetDemo").classList.remove("cache");
     // Démo ouverte depuis l'espace gérant : lien pour revenir à son vrai compte
     if (new URLSearchParams(location.search).has("retour")){ $("bQuitterDemo").classList.remove("cache"); $("bQuitterDemo").href = adresseApp(); }
@@ -3274,7 +3309,8 @@ async function verifierAppareil(){
   if (!ok) montrerAppareil("autre");
 }
 document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState === "visible") verifierAppareil(); });
-$("bDemoFond").onclick = ()=>{ location.href = $("bOuvrirDemo").getAttribute("href"); };   // même démo que l'espace gérant, avec « ✕ Quitter la démo » pour revenir (la vraie session reste ouverte)
+$("bOuvrirDemo").addEventListener("click", deverrouillerDemo);   // le fondateur entre sans code
+$("bDemoFond").onclick = ()=>{ deverrouillerDemo(); location.href = $("bOuvrirDemo").getAttribute("href"); };   // même démo que l'espace gérant, avec « ✕ Quitter la démo » pour revenir (la vraie session reste ouverte)
 $("bAppareilIci").onclick = ()=> occupe($("bAppareilIci"), async ()=>{ if (await appareilAutorise()) entrer(); });
 $("bAppareilQuitter").onclick = ()=>{ $("appareilFond").classList.add("cache"); clearInterval(minuteurAppareil); $("bDeconnexion").click(); };
 
