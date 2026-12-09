@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="107">
+<meta name="app-version" content="108">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1856,6 +1856,7 @@ function apiSupabase(sb){
     async prospectAjouter(champs){ return v(await sb.from("prospects").insert(champs).select().single()); },
     async prospectMaj(id, champs){ return v(await sb.from("prospects").update(champs).eq("id", id).select().single()); },
     async prospectSupprimer(id){ v(await sb.from("prospects").delete().eq("id", id)); },
+    async chargesMensuelles(){ return v(await sb.from("charges_mensuelles").select("libelle,montant").order("ordre")) || []; },
   };
 }
 
@@ -2334,6 +2335,7 @@ function apiDemo(){
       return copie(D.prospects);
     },
     async prospectAjouter(c){ D.prospects = D.prospects || []; const p = {...c, id:Date.now()}; D.prospects.unshift(p); sauver(); return copie(p); },
+    async chargesMensuelles(){ return [{libelle:"Hébergement (exemple)", montant:23}, {libelle:"Outils (exemple)", montant:30}]; },
     async prospectMaj(id, c){ const p = (D.prospects || []).find(x=>x.id===id); if (p){ Object.assign(p, c); sauver(); } return copie(p); },
     async prospectSupprimer(id){ D.prospects = (D.prospects || []).filter(x=>x.id!==id); sauver(); },
     async adminSupRepondre(id, texte){ const m = (D.support||[]).find(m=>m.id===id); if (m){ Object.assign(m, {reponse:texte, repondu_le:new Date().toISOString(), lu:true, reponse_vue:false}); sauver(); } },
@@ -4583,7 +4585,9 @@ async function afficherProspection(){
 const OBJ_VENTES = 2;
 const pLundi = d => { const x = new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoJour(x); };
 const pVenteLe = p => p.etape === "arrêté" ? null : (p.signe_le || (["signé","installé"].includes(p.etape) ? (p.installe_le || p.valide_le || p.rencontre_le) : null));
-function statsCommercial(liste, maintenant){
+const URSSAF_TAUX = 0.212, STRIPE_PAR_COMMERCE = 0.6;   // taux micro-entreprise (prestations de services) ; frais Stripe ≈ par prélèvement
+let CHARGES = null;
+function statsCommercial(liste, maintenant, charges){
   const lundi = pLundi(maintenant || new Date());
   const semaines = [];
   for (let k = 7; k >= 0; k--){
@@ -4600,12 +4604,16 @@ function statsCommercial(liste, maintenant){
   for (let k = semaines.length - (cette.ventes ? 1 : 2); k >= 0 && semaines[k].ventes > 0; k--) serie++;
   const vendus = liste.filter(p=>pVenteLe(p));
   const total = vendus.length, rencontres = liste.length;
+  const mensuel = vendus.reduce((t,p)=>t + Number(p.prix_mois || 0), 0), payants = vendus.filter(p=>Number(p.prix_mois) > 0).length;
+  const fixes = (charges || []).reduce((t,c)=>t + Number(c.montant || 0), 0);
+  const chargesMois = Math.round(100*(fixes + mensuel*URSSAF_TAUX + payants*STRIPE_PAR_COMMERCE))/100;
   return {semaines, cette, serie, total, rencontres, taux: rencontres ? Math.round(100*total/rencontres) : 0,
-    mensuel: vendus.reduce((t,p)=>t + Number(p.prix_mois || 0), 0),
+    mensuel, chargesMois, reste: Math.round(100*(mensuel - chargesMois))/100, avecCharges: !!charges,
     argsOk: liste.filter(p=>p.argument_ok).slice(0, 5), argsPeur: liste.filter(p=>p.argument_peur).slice(0, 5)};
 }
-function afficherStatsCommercial(){
-  const st = statsCommercial(PROSPECTS), v = st.cette.ventes;
+async function afficherStatsCommercial(){
+  if (!CHARGES){ try{ CHARGES = await API.chargesMensuelles(); }catch(e){ CHARGES = null; } }
+  const st = statsCommercial(PROSPECTS, null, CHARGES), v = st.cette.ventes;
   const msg = v >= OBJ_VENTES ? "🏆 Objectif ultime atteint : " + v + " ventes cette semaine !"
             : v === 1 ? "🎉 Objectif réussi ! Encore 1 vente pour l'objectif ultime."
             : "Cette semaine : 1 vente = objectif réussi, 2 = objectif ultime 🏆";
@@ -4622,6 +4630,11 @@ function afficherStatsCommercial(){
       <div><b>${st.serie}${st.serie ? " 🔥" : ""}</b><span>semaine${st.serie > 1 ? "s" : ""} d'affilée</span></div>
       <div><b>${euros(st.mensuel)}</b><span>signés / mois</span></div>
     </div>
+    ${st.avecCharges ? `<div class="cChiffres" style="grid-template-columns:repeat(2,1fr);margin-top:0">
+      <div><b>${euros(st.chargesMois)}</b><span>charges / mois</span></div>
+      <div><b style="color:${st.reste >= 0 ? "#1e6b2a" : "#b3261e"}">${st.reste >= 0 ? "+" : ""}${euros(st.reste)}</b><span>il me reste / mois</span></div>
+    </div>
+    <p class="note" style="margin:-4px 0 6px">Charges : ${CHARGES.map(c=>echapper(c.libelle) + " " + euros(c.montant)).join(" · ")} · URSSAF ${Math.round(URSSAF_TAUX*1000)/10} % · Stripe ≈ ${euros(STRIPE_PAR_COMMERCE)} par commerce payant.</p>` : ""}
     <table class="cSem"><tr><th>Semaine du</th><th>Rencontrés</th><th>Démos</th><th>Validés</th><th>Ventes</th></tr>
       ${st.semaines.slice().reverse().map(w=>`<tr class="${w.cette ? "cette" : ""}"><td>${w.cette ? "Cette semaine" : jour(w.deb)}</td><td>${w.rencontres}</td><td>${w.demos}</td><td>${w.valides ? "🤝 " + w.valides : 0}</td><td>${w.ventes >= OBJ_VENTES ? "🏆 " : w.ventes ? "🎉 " : ""}${w.ventes}</td></tr>`).join("")}
     </table>
