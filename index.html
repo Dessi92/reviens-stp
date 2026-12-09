@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="110">
+<meta name="app-version" content="111">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1387,6 +1387,18 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <div class="smsTags" data-cible="smsPresTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button><button data-tag="{remise}">+ % de réduction</button></div>
       <div id="smsPresInfo"></div>
     </div>
+    <div class="smsBloc">
+      <label class="case"><input type="checkbox" id="smsAvisActif">
+        <span><b>⭐ « Avis Google »</b> : à la
+        <select id="smsAvisVisite" class="inline" aria-label="Visite qui déclenche la demande d'avis"><option value="1">1re</option><option value="2">2e</option><option value="3">3e</option><option value="4">4e</option><option value="5">5e</option></select>
+        visite du client, une seule fois. Le SMS part <b>tout de suite</b> : il le reçoit encore en caisse.</span></label>
+      <label for="smsAvisLien" style="margin-top:10px">Votre lien d'avis Google</label>
+      <input id="smsAvisLien" type="url" inputmode="url" maxlength="160" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false">
+      <p class="note" style="margin-top:4px">Où le trouver : cherchez votre commerce sur Google (connecté à votre compte), puis « Demander des avis » ou « Partager le formulaire d'avis », et copiez le lien. La 2e visite est conseillée : le client est revenu, donc il a aimé. Dites-lui simplement : « Vous venez de recevoir un petit message, si vous avez 10 secondes pour un avis, ça nous aiderait beaucoup ! » Ne promettez ni points ni cadeau en échange d'un avis (interdit par Google).</p>
+      <textarea id="smsAvisTexte" maxlength="300" style="min-height:80px;margin-top:10px"></textarea>
+      <div class="smsTags" data-cible="smsAvisTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button><button data-tag="{lien}">+ lien d'avis</button></div>
+      <div id="smsAvisInfo"></div>
+    </div>
     <label for="smsExp">Nom de l'expéditeur (ce que le client voit à la place d'un numéro)</label>
     <input id="smsExp" type="text" maxlength="11" placeholder="ex. Louise" autocapitalize="off" spellcheck="false">
     <p class="note" id="smsExpNote" style="margin-top:4px"></p>
@@ -2088,6 +2100,16 @@ function apiDemo(){
           D.tirages.push({id:D.suivant++, client_id:id, numero:D.commerce.roue_compteur, lot:null, cree_le:now, tire_le:null});
         }
       }
+      // Demande d'avis Google (même règle que la base, une seule fois par client)
+      const av = D.commerce.sms && D.commerce.sms.avis;
+      if (av && av.actif && AVIS_LIEN_OK(av.lien) && c.accord_sms && c.visites === Math.max(1, Math.min(5, Number(av.visite) || 2))
+          && !(D.sms_lots || []).some(l => l.type === "avis" && (l.clients || []).includes(id))){
+        const t = smsTexte(avisTexteExemple(av), c.nom), nb = smsParts(t), cout = Math.round(nb * SMS_PRIX * 1000) / 1000;
+        if ((D.commerce.sms_solde || 0) >= cout){
+          D.commerce.sms_solde = Math.round((D.commerce.sms_solde - cout) * 1000) / 1000;
+          (D.sms_lots = D.sms_lots || []).push({id:D.suivant++, type:"avis", texte:av.texte, cree_le:now, envoye_le:prochainCreneau().toISOString(), statut:"envoye", nb_clients:1, nb_sms:nb, cout, clients:[id]});
+        }
+      }
       sauver(); return copie(c);
     },
     async annulerDernier(id){
@@ -2442,8 +2464,18 @@ const eurosSms = n => n.toLocaleString("fr-FR", {minimumFractionDigits:2, maximu
 const SMS_STOP = "\nSTOP au 36xxx";    // mention de désinscription ajoutée à chaque SMS (numéro donné par le service SMS)
 const SMS_DEFAUT = {
   relance:{actif:false, jours:30, texte:"Bonjour{nom}, cela fait un moment ! Toute l'équipe de {commerce} serait ravie de vous revoir. Vos points vous attendent."},
-  presque:{actif:false, jours:14, texte:"Bonjour{nom}, plus qu'un passage chez {commerce} et votre réduction de {remise} % est à vous !"}
+  presque:{actif:false, jours:14, texte:"Bonjour{nom}, plus qu'un passage chez {commerce} et votre réduction de {remise} % est à vous !"},
+  avis:{actif:false, visite:2, lien:"", texte:"Merci{nom} pour votre fidélité ! Votre avis sur {commerce} nous aiderait beaucoup : {lien}"}
 };
+// Demande d'avis Google (09/12/2026) : lien d'avis du commerce, et « Ne visite » (2e par défaut : le client est revenu, donc il a aimé)
+const AVIS_LIEN_OK = l => /^https:\/\/\S{6,160}$/.test(l || "");
+const AVIS_LIEN_GOOGLE = l => /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|g\.page|goo\.gl|maps\.app\.goo\.gl)\//i.test(l || "");
+const avisTexteExemple = r => String(r.texte || "").includes("{lien}") ? r.texte.replace(/\{lien\}/g, r.lien || "https://g.page/r/votre-lien/review") : (r.texte || "") + " " + (r.lien || "https://g.page/r/votre-lien/review");
+// Le passage qui vient d'être enregistré déclenche-t-il la demande d'avis ? (pour prévenir la vendeuse)
+function avisDemande(c){
+  const a = SESSION && SESSION.commerce && SESSION.commerce.sms && SESSION.commerce.sms.avis;
+  return !!(a && a.actif && AVIS_LIEN_OK(a.lien) && c && c.accord_sms && c.visites === Math.max(1, Math.min(5, Number(a.visite) || 2)) && SESSION.commerce.sms_active !== false);
+}
 // Alphabet des SMS « normaux » (160 caractères) ; un seul autre signe fait passer le SMS à 70 caractères
 const GSM7 = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 const GSM7_EXT = "^{}\\[~]|€";     // comptent pour 2
@@ -2486,7 +2518,7 @@ function smsExpediteur(nom){
 const SMS_PRESQUE_ROUE = "Bonjour{nom}, plus qu'un passage chez {commerce} et un cadeau ou une réduction est à gagner sur notre roue !";
 function smsReglages(){
   const s = SESSION.commerce.sms || {};
-  const r = {...s, expediteur_demande:s.expediteur_demande || "", relance:{...SMS_DEFAUT.relance, ...(s.relance || {})}, presque:{...SMS_DEFAUT.presque, ...(s.presque || {})}};
+  const r = {...s, expediteur_demande:s.expediteur_demande || "", relance:{...SMS_DEFAUT.relance, ...(s.relance || {})}, presque:{...SMS_DEFAUT.presque, ...(s.presque || {})}, avis:{...SMS_DEFAUT.avis, ...(s.avis || {})}};
   // Roue des 100 points : pas de « réduction de X % » dans le texte proposé
   if (palierRoue() && r.presque.texte === SMS_DEFAUT.presque.texte) r.presque.texte = SMS_PRESQUE_ROUE;
   return r;
@@ -2531,7 +2563,7 @@ function smsLotsExemple(D){
   ];
 }
 let SMS_ETAT = null, SMS_DEST = [], SMS_TOUS = [], SMS_ADMIN = {};
-const SMS_TYPES = {promo:"📣 Promo", relance:"🤖 Vous nous manquez", presque:"🤖 Plus qu'un passage"};
+const SMS_TYPES = {promo:"📣 Promo", relance:"🤖 Vous nous manquez", presque:"🤖 Plus qu'un passage", avis:"⭐ Avis Google"};
 function smsBulle(texte){
   const exp = smsExpActuel();
   return `<div class="smsTel"><div class="smsExp">${echapper(exp)}</div><div class="smsBulle">${echapper(texte)}</div></div>`;
@@ -2572,8 +2604,11 @@ function majSmsApercus(){
   const nR = r.relance.actif ? smsEstimeMois(r.relance) : 0, nP = r.presque.actif ? smsEstimeMois(r.presque, true) : 0;
   $("smsRelInfo").innerHTML = smsBulle(iR.texte) + iR.html + (r.relance.actif ? `<div class="smsCompte">Environ <b>${pluriel(nR, "client")}</b> par mois avec vos clients actuels.</div>` : "");
   $("smsPresInfo").innerHTML = smsBulle(iP.texte) + iP.html + (r.presque.actif ? `<div class="smsCompte">Environ <b>${pluriel(nP, "client")}</b> par mois avec vos clients actuels.</div>` : "");
+  const iA = smsInfoTexte(avisTexteExemple(r.avis), nomEx);
+  $("smsAvisInfo").innerHTML = smsBulle(iA.texte) + iA.html;
   const totalAuto = nR * iR.parts + nP * iP.parts;
-  $("smsAutoTotal").innerHTML = r.relance.actif || r.presque.actif
+  $("smsAutoTotal").innerHTML = r.avis.actif && !r.relance.actif && !r.presque.actif ? "⭐ Demande d'avis Google activée : 1 SMS par client, une seule fois, pris sur votre porte-monnaie."
+    : r.relance.actif || r.presque.actif
     ? `Ces relances utiliseraient environ <b>${totalAuto} SMS par mois</b>, soit environ <b>${eurosSms(totalAuto * SMS_PRIX)}</b>, pris sur votre porte-monnaie. Quand il est vide, elles s'arrêtent toutes seules.`
     : "Relances automatiques éteintes : cochez celles que vous voulez.";
 }
@@ -2652,6 +2687,7 @@ function lireSmsForm(){
     expediteur_demande: $("smsExp").value.trim(),
     relance:{actif:$("smsRelActif").checked, jours:nb("smsRelJours", 30), texte:$("smsRelTexte").value.trim()},
     presque:{actif:$("smsPresActif").checked, jours:nb("smsPresJours", 14), texte:$("smsPresTexte").value.trim()},
+    avis:{actif:$("smsAvisActif").checked, visite:nb("smsAvisVisite", 2), lien:$("smsAvisLien").value.trim(), texte:$("smsAvisTexte").value.trim()},
   };
 }
 async function afficherSms(){
@@ -2661,6 +2697,7 @@ async function afficherSms(){
   majSmsExpNote();
   $("smsRelActif").checked = !!r.relance.actif; $("smsRelJours").value = r.relance.jours; $("smsRelTexte").value = r.relance.texte;
   $("smsPresActif").checked = !!r.presque.actif; $("smsPresJours").value = r.presque.jours; $("smsPresTexte").value = r.presque.texte;
+  $("smsAvisActif").checked = !!r.avis.actif; $("smsAvisVisite").value = String(r.avis.visite); $("smsAvisLien").value = r.avis.lien || ""; $("smsAvisTexte").value = r.avis.texte;
   message("msgSms", ""); message("msgSmsPromo", "");
   $("smsChiffres").innerHTML = `<p class="note">Chargement…</p>`;
   let liste;
@@ -2723,7 +2760,8 @@ function majSmsExpNote(){
   else t = `${regle} Appuyez sur « Enregistrer » pour demander ce nom : vous signerez une courte lettre d'autorisation demandée par l'opérateur. En attendant, ${attente}.`;
   $("smsExpNote").innerHTML = t;
 }
-for (const id of ["smsRelActif","smsPresActif"]) $(id).addEventListener("change", majSmsApercus);
+for (const id of ["smsRelActif","smsPresActif","smsAvisActif","smsAvisVisite"]) $(id).addEventListener("change", majSmsApercus);
+for (const id of ["smsAvisLien","smsAvisTexte"]) $(id).addEventListener("input", majSmsApercus);
 for (const z of document.querySelectorAll(".smsTags")) for (const b of z.querySelectorAll("button")) b.onclick = ()=>{
   const t = $(z.dataset.cible), a = t.selectionStart ?? t.value.length, f = t.selectionEnd ?? a, tag = b.dataset.tag;
   const avant = t.value.slice(0, a), esp = tag === "{nom}" || !avant || /\s$/.test(avant) ? "" : " ";
@@ -2736,6 +2774,13 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
     if (!r[k].texte) return message("msgSms", `Écrivez le message ${nom}.`, "err");
     if (!(r[k].jours >= min && r[k].jours <= 365)) return message("msgSms", `${nom} : choisissez entre ${min} et 365 jours.`, "err");
   }
+  if (r.avis.actif){
+    if (!r.avis.lien) return message("msgSms", "« Avis Google » : collez votre lien d'avis Google (il commence par https://).", "err");
+    if (!AVIS_LIEN_OK(r.avis.lien)) return message("msgSms", "« Avis Google » : le lien doit commencer par https:// et ne pas contenir d'espace.", "err");
+    if (!AVIS_LIEN_GOOGLE(r.avis.lien) && !confirm("Ce lien ne ressemble pas à un lien Google. L'utiliser quand même ?")) return;
+    if (!r.avis.texte) return message("msgSms", "Écrivez le message « Avis Google ».", "err");
+  }
+  r.avis.visite = Math.max(1, Math.min(5, r.avis.visite || 2));
   const exp = r.expediteur_demande;
   if (exp && !EXP_OK(exp)) return message("msgSms", "Nom de l'expéditeur : 3 à 11 lettres ou chiffres, sans espace ni accent (ex. Louise, MLouise).", "err");
   if (!exp || exp === SESSION.commerce.sms_expediteur) r.expediteur_demande = "";
@@ -3954,6 +3999,7 @@ function creer(gros){
       message("msgAccueil","");
       fete(c.points >= SESSION.commerce.seuil);
       await finPassage(c, `Carte créée, +${c.points} points`);
+      noterAvis(c);
       verifierRoue(c);
       setTimeout(verifierPalierClients, 1500);
     }catch(e){ message("msgAccueil", e.message, "err"); }
@@ -4044,6 +4090,7 @@ function ajouter(gros){
       const gagne = c.points - avant, palier = avant < SESSION.commerce.seuil && c.points >= SESSION.commerce.seuil;
       fete(palier);
       await finPassage(c, palier ? `+${gagne} points — palier atteint ! 🎉` : `+${gagne} points ajoutés`);
+      noterAvis(c);
       verifierRoue(c);
     }catch(e){ message("msgClient", e.message, "err"); }
   });
@@ -4072,6 +4119,12 @@ function retourAccueil(texte){
 $("bValider").onclick = ()=> retourAccueil("✓ Passage enregistré");
 // Après des points : si rien d'autre n'est à faire sur la fiche (pas de réduction à appliquer, pas de bon de la roue),
 // retour direct à l'accueil, sans clic sur « Valider ». Le message garde un lien « Annuler » pour corriger une erreur.
+// Demande d'avis Google partie avec ce passage : on prévient la vendeuse pour qu'elle le dise au client (09/12/2026)
+function noterAvis(c){
+  if (!avisDemande(c)) return;
+  const z = $("blocClient").classList.contains("cache") ? $("msgAccueil") : $("msgClient");
+  z.insertAdjacentHTML("beforeend", `<div class="msg info" id="avisEnvoye">⭐ SMS d'avis Google envoyé : dites au client de regarder son téléphone, 10 secondes suffisent !</div>`);
+}
 async function finPassage(c, texte){
   let bons = [];
   try{ bons = (await API.bonsActifs()).filter(t=>t.client_id===c.id); }catch(e){}
