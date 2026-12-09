@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="105">
+<meta name="app-version" content="106">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -527,6 +527,23 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .pEtape.e1{background:#e3eefc;color:#1f4f8f}.pEtape.e2{background:#fff1cc;color:#7a5300}.pEtape.e3{background:#dff2df;color:#1e6b2a}
   .pEtape.e4{background:#2e7d32;color:#fff}.pEtape.e5{background:#eee;color:#888}
   .pBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  /* Mes stats de commercial (v106) */
+  .cStats{border:2px solid var(--accent);border-radius:14px;padding:12px;margin:8px 0 14px}
+  .cStats h3{margin:0 0 6px;font-size:17px}
+  .cBarre{height:16px;background:#eee4d8;border-radius:10px;overflow:hidden;margin:6px 0}
+  .cBarre i{display:block;height:100%;background:linear-gradient(90deg,#e0a100,#2e7d32);border-radius:10px;transition:width .6s}
+  .cMsg{font-weight:700;font-size:16px}
+  .cChiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+  .cChiffres div{background:var(--fond2,#efe6da);border-radius:10px;padding:6px 2px;text-align:center}
+  .cChiffres b{display:block;font-size:20px;line-height:1.1}
+  .cChiffres span{font-size:11px;color:var(--doux)}
+  .cSem{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+  .cSem th,.cSem td{padding:4px 3px;text-align:center;border-bottom:1px solid var(--bord)}
+  .cSem th:first-child,.cSem td:first-child{text-align:left}
+  .cSem tr.cette td{font-weight:700}
+  .cArgs{font-size:14px;margin:4px 0 0;padding-left:18px}
+  .cArgs li{margin:3px 0}
+  #bDemoFond{background:#fff!important;color:var(--accent)!important;font-weight:700;white-space:nowrap;flex:none}
   .pBtns .petitbtn{display:inline-block;width:auto;margin:0;padding:8px 12px;font-size:14px}
   .pRapides{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .pRapides button{border:1px solid var(--bord);background:var(--carte);color:var(--texte);border-radius:20px;padding:6px 10px;font-size:13px;cursor:pointer}
@@ -923,6 +940,10 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     </div>
     <label for="pPrix">Prix prévu HT / mois (€)</label>
     <input id="pPrix" type="number" min="0" max="999" step="1" placeholder="35 la 1re année, puis 49">
+    <label for="pArgOk">✅ Argument qui a marché</label>
+    <input id="pArgOk" type="text" maxlength="300" placeholder="ex. voir combien de clients reviennent après un SMS">
+    <label for="pArgPeur">😬 Ce qui a fait peur au client</label>
+    <input id="pArgPeur" type="text" maxlength="300" placeholder="ex. le prix, la tablette sur le comptoir…">
     <label for="pNotes">Notes</label>
     <textarea id="pNotes" maxlength="2000" style="min-height:80px" placeholder="ex. veut voir la roue, rappeler après 15 h"></textarea>
     <div id="msgProsp"></div>
@@ -962,6 +983,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
 <div id="bandeauHL" class="bandeauHL cache" role="status" aria-live="polite"></div>
 <div id="deco" aria-hidden="true"></div>
 <header>
+  <button id="bDemoFond" class="cache" title="Ouvrir la démo (clients fictifs)">🎬<span class="txtReset"> Démo</span></button>
   <button id="bResetDemo" class="cache" title="Remettre la démo au départ" onclick="recommencerDemo()">↺<span class="txtReset"> Réinitialiser</span></button>
   <img id="logoEntete" class="logoEntete cache" alt="">
   <h1 id="titreCommerce">Reviens STP</h1>
@@ -1408,6 +1430,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   </div>
   <div class="carte" id="gProspection">
     <h2>🎯 Prospection</h2>
+    <div class="cStats" id="cStats"></div>
     <div class="tunnel" id="pTunnel"></div>
     <p class="note" style="margin-top:2px">Nombre de commerces arrivés à chaque étape, et part de ceux rencontrés.</p>
     <div id="pRelances"></div>
@@ -3249,6 +3272,7 @@ async function verifierAppareil(){
   if (!ok) montrerAppareil("autre");
 }
 document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState === "visible") verifierAppareil(); });
+$("bDemoFond").onclick = ()=>{ location.href = $("bOuvrirDemo").getAttribute("href"); };   // même démo que l'espace gérant, avec « ✕ Quitter la démo » pour revenir (la vraie session reste ouverte)
 $("bAppareilIci").onclick = ()=> occupe($("bAppareilIci"), async ()=>{ if (await appareilAutorise()) entrer(); });
 $("bAppareilQuitter").onclick = ()=>{ $("appareilFond").classList.add("cache"); clearInterval(minuteurAppareil); $("bDeconnexion").click(); };
 
@@ -3259,6 +3283,7 @@ async function entrer(){
   let admin = false;
   try{ admin = await API.estAdmin(); }catch(e){}
   $("bGerant").classList.toggle("cache", !admin);
+  $("bDemoFond").classList.toggle("cache", !admin || DEMO);   // bouton « Démo » en haut, pour le fondateur seulement
   ADMIN = admin; dernierNonLus = null;
   majBoutonBilan();
   if (!DEMO && !admin && !await appareilAutorise()) return;
@@ -4525,6 +4550,7 @@ function pAtteint(p, i){
 async function afficherProspection(){
   try{ PROSPECTS = await API.prospects(); }
   catch(e){ $("pListe").innerHTML = `<p class="note">${echapper(e.message)}</p>`; return; }
+  afficherStatsCommercial();
   const n = PROSPECTS.length;
   $("pTunnel").innerHTML = P_ETAPES.map((et, i)=>{
     const k = PROSPECTS.filter(p=>pAtteint(p, i)).length;
@@ -4547,11 +4573,60 @@ async function afficherProspection(){
       "rencontré le " + pJour(p.rencontre_le), p.etape === "arrêté" && p.raison_arret && "arrêté : " + echapper(p.raison_arret),
       p.prochaine_relance && i < 4 && (p.prochaine_relance < auj ? `<span style="color:#b3261e">relance prévue le ${pJour(p.prochaine_relance)}</span>` : "relance le " + pJour(p.prochaine_relance))].filter(Boolean).join(" · ");
     return `<div class="prosp"><div class="pHaut"><b>${echapper(p.nom)}</b><span class="pEtape e${i}">${echapper(p.etape)}</span></div>
-      <div class="note">${infos}</div>${p.notes ? `<div class="note" style="font-style:italic">${echapper(p.notes)}</div>` : ""}
+      <div class="note">${infos}</div>${p.notes ? `<div class="note" style="font-style:italic">${echapper(p.notes)}</div>` : ""}${p.argument_ok ? `<div class="note">✅ ${echapper(p.argument_ok)}</div>` : ""}${p.argument_peur ? `<div class="note">😬 ${echapper(p.argument_peur)}</div>` : ""}
       <div class="pBtns">${P_SUIVANT[p.etape] ? `<button class="petitbtn roue" data-av="${p.id}">${P_SUIVANT[p.etape]}</button>` : ""}<button class="petitbtn" data-mod="${p.id}">Modifier</button></div></div>`;
   }).join("") || `<p class="note">Aucun commerce ici.</p>`;
   for (const b of $("pListe").querySelectorAll("[data-av]")) b.onclick = ()=> avancerProspect(PROSPECTS.find(p=>p.id == b.dataset.av), b);
   for (const b of $("pListe").querySelectorAll("[data-mod]")) b.onclick = ()=> ouvrirProspect(PROSPECTS.find(p=>p.id == b.dataset.mod));
+}
+// ---------- Mes stats de commercial (v106) : objectif 1 vente par semaine (réussi), 2 (ultime) ----------
+const OBJ_VENTES = 2;
+const pLundi = d => { const x = new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return isoJour(x); };
+const pVenteLe = p => p.etape === "arrêté" ? null : (p.signe_le || (["signé","installé"].includes(p.etape) ? (p.installe_le || p.valide_le || p.rencontre_le) : null));
+function statsCommercial(liste, maintenant){
+  const lundi = pLundi(maintenant || new Date());
+  const semaines = [];
+  for (let k = 7; k >= 0; k--){
+    const d = new Date(lundi + "T12:00:00"); d.setDate(d.getDate() - 7*k);
+    const deb = isoJour(d), f = new Date(d); f.setDate(f.getDate() + 7); const fin = isoJour(f);
+    const dans = x => x && x >= deb && x < fin;
+    semaines.push({deb, cette:k === 0, rencontres:liste.filter(p=>dans(p.rencontre_le)).length,
+      demos:liste.filter(p=>dans(p.demo_le)).length, ventes:liste.filter(p=>dans(pVenteLe(p))).length});
+  }
+  const cette = semaines[semaines.length - 1];
+  // Série : semaines d'affilée avec au moins une vente (la semaine en cours compte si elle en a déjà une)
+  let serie = 0;
+  for (let k = semaines.length - (cette.ventes ? 1 : 2); k >= 0 && semaines[k].ventes > 0; k--) serie++;
+  const vendus = liste.filter(p=>pVenteLe(p));
+  const total = vendus.length, rencontres = liste.length;
+  return {semaines, cette, serie, total, rencontres, taux: rencontres ? Math.round(100*total/rencontres) : 0,
+    mensuel: vendus.reduce((t,p)=>t + Number(p.prix_mois || 0), 0),
+    argsOk: liste.filter(p=>p.argument_ok).slice(0, 5), argsPeur: liste.filter(p=>p.argument_peur).slice(0, 5)};
+}
+function afficherStatsCommercial(){
+  const st = statsCommercial(PROSPECTS), v = st.cette.ventes;
+  const msg = v >= OBJ_VENTES ? "🏆 Objectif ultime atteint : " + v + " ventes cette semaine !"
+            : v === 1 ? "🎉 Objectif réussi ! Encore 1 vente pour l'objectif ultime."
+            : "Cette semaine : 1 vente = objectif réussi, 2 = objectif ultime 🏆";
+  const jour = s => new Date(s + "T12:00:00").toLocaleDateString("fr-FR", {day:"numeric", month:"short"});
+  const liste = (l, cle) => l.length ? `<ul class="cArgs">${l.map(p=>`<li>${echapper(p[cle])} <span class="note">(${echapper(p.nom)})</span></li>`).join("")}</ul>` : `<p class="note" style="margin:2px 0">Rien encore : remplissez la case dans la fiche après chaque visite.</p>`;
+  $("cStats").innerHTML = `<h3>🏆 Mes stats de commercial</h3>
+    <div class="cMsg" id="cMsg">${msg}</div>
+    <div class="cBarre" aria-label="Ventes de la semaine"><i style="width:${Math.min(100, Math.round(100*v/OBJ_VENTES))}%"></i></div>
+    <div class="note">${v} / ${OBJ_VENTES} ventes cette semaine · ${st.cette.rencontres} rencontré${st.cette.rencontres > 1 ? "s" : ""} · ${st.cette.demos} démo${st.cette.demos > 1 ? "s" : ""}</div>
+    <div class="cChiffres">
+      <div><b>${st.total}</b><span>ventes en tout</span></div>
+      <div><b>${st.taux} %</b><span>des rencontrés signent</span></div>
+      <div><b>${st.serie}${st.serie ? " 🔥" : ""}</b><span>semaine${st.serie > 1 ? "s" : ""} d'affilée</span></div>
+      <div><b>${euros(st.mensuel)}</b><span>signés / mois</span></div>
+    </div>
+    <table class="cSem"><tr><th>Semaine du</th><th>Rencontrés</th><th>Démos</th><th>Ventes</th></tr>
+      ${st.semaines.slice().reverse().map(w=>`<tr class="${w.cette ? "cette" : ""}"><td>${w.cette ? "Cette semaine" : jour(w.deb)}</td><td>${w.rencontres}</td><td>${w.demos}</td><td>${w.ventes >= OBJ_VENTES ? "🏆 " : w.ventes ? "🎉 " : ""}${w.ventes}</td></tr>`).join("")}
+    </table>
+    <details><summary style="cursor:pointer;font-weight:700;margin-top:6px">💬 Ce qui marche, ce qui fait peur</summary>
+      <div style="margin-top:6px"><b>✅ Arguments qui ont marché</b>${liste(st.argsOk, "argument_ok")}</div>
+      <div style="margin-top:8px"><b>😬 Ce qui a fait peur</b>${liste(st.argsPeur, "argument_peur")}</div>
+    </details>`;
 }
 async function avancerProspect(p, b){
   const et = P_ETAPES[P_ETAPES.indexOf(p.etape) + 1];
@@ -4577,6 +4652,7 @@ function ouvrirProspect(p){
   $("pRelance").value = p ? (p.prochaine_relance || "") : pDans(3);
   $("pPrix").value = p && p.prix_mois != null ? Number(p.prix_mois) : "";
   $("pNotes").value = p && p.notes || "";
+  $("pArgOk").value = p && p.argument_ok || ""; $("pArgPeur").value = p && p.argument_peur || "";
   $("bProspSuppr").classList.toggle("cache", !p);
   message("msgProsp", "");
   pZones();
@@ -4594,7 +4670,8 @@ async function enregistrerProspect(){
     recommande_par:$("pSource").value === "recommandation" ? ($("pReco").value.trim() || null) : null,
     etape:et, raison_arret:et === "arrêté" ? $("pRaison").value : null,
     rencontre_le:$("pRencontre").value || pAujourdhui(), prochaine_relance:$("pRelance").value || null,
-    prix_mois:prix, notes:$("pNotes").value.trim() || null};
+    prix_mois:prix, notes:$("pNotes").value.trim() || null,
+    argument_ok:$("pArgOk").value.trim() || null, argument_peur:$("pArgPeur").value.trim() || null};
   // Dates des étapes : celle de l'étape choisie = aujourd'hui si vide ; si on recule, les étapes suivantes s'effacent
   const i = P_ETAPES.indexOf(et);
   if (et === "arrêté"){ if (!p || !p.arrete_le) c.arrete_le = pAujourdhui(); }
