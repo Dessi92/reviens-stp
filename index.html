@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="106">
+<meta name="app-version" content="107">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -4591,7 +4591,8 @@ function statsCommercial(liste, maintenant){
     const deb = isoJour(d), f = new Date(d); f.setDate(f.getDate() + 7); const fin = isoJour(f);
     const dans = x => x && x >= deb && x < fin;
     semaines.push({deb, cette:k === 0, rencontres:liste.filter(p=>dans(p.rencontre_le)).length,
-      demos:liste.filter(p=>dans(p.demo_le)).length, ventes:liste.filter(p=>dans(pVenteLe(p))).length});
+      demos:liste.filter(p=>dans(p.demo_le)).length, ventes:liste.filter(p=>dans(pVenteLe(p))).length,
+      valides:liste.filter(p=>p.etape !== "arrêté" && dans(p.valide_le)).length});
   }
   const cette = semaines[semaines.length - 1];
   // Série : semaines d'affilée avec au moins une vente (la semaine en cours compte si elle en a déjà une)
@@ -4613,6 +4614,7 @@ function afficherStatsCommercial(){
   $("cStats").innerHTML = `<h3>🏆 Mes stats de commercial</h3>
     <div class="cMsg" id="cMsg">${msg}</div>
     <div class="cBarre" aria-label="Ventes de la semaine"><i style="width:${Math.min(100, Math.round(100*v/OBJ_VENTES))}%"></i></div>
+    ${st.cette.valides ? `<div class="cMsg" style="color:#1e6b2a;font-size:15px">🤝 ${st.cette.valides} validé${st.cette.valides > 1 ? "s" : ""} à l'oral cette semaine : ${st.cette.valides > 1 ? "ils compteront" : "il comptera"} comme vente à la signature du contrat.</div>` : ""}
     <div class="note">${v} / ${OBJ_VENTES} ventes cette semaine · ${st.cette.rencontres} rencontré${st.cette.rencontres > 1 ? "s" : ""} · ${st.cette.demos} démo${st.cette.demos > 1 ? "s" : ""}</div>
     <div class="cChiffres">
       <div><b>${st.total}</b><span>ventes en tout</span></div>
@@ -4620,8 +4622,8 @@ function afficherStatsCommercial(){
       <div><b>${st.serie}${st.serie ? " 🔥" : ""}</b><span>semaine${st.serie > 1 ? "s" : ""} d'affilée</span></div>
       <div><b>${euros(st.mensuel)}</b><span>signés / mois</span></div>
     </div>
-    <table class="cSem"><tr><th>Semaine du</th><th>Rencontrés</th><th>Démos</th><th>Ventes</th></tr>
-      ${st.semaines.slice().reverse().map(w=>`<tr class="${w.cette ? "cette" : ""}"><td>${w.cette ? "Cette semaine" : jour(w.deb)}</td><td>${w.rencontres}</td><td>${w.demos}</td><td>${w.ventes >= OBJ_VENTES ? "🏆 " : w.ventes ? "🎉 " : ""}${w.ventes}</td></tr>`).join("")}
+    <table class="cSem"><tr><th>Semaine du</th><th>Rencontrés</th><th>Démos</th><th>Validés</th><th>Ventes</th></tr>
+      ${st.semaines.slice().reverse().map(w=>`<tr class="${w.cette ? "cette" : ""}"><td>${w.cette ? "Cette semaine" : jour(w.deb)}</td><td>${w.rencontres}</td><td>${w.demos}</td><td>${w.valides ? "🤝 " + w.valides : 0}</td><td>${w.ventes >= OBJ_VENTES ? "🏆 " : w.ventes ? "🎉 " : ""}${w.ventes}</td></tr>`).join("")}
     </table>
     <details><summary style="cursor:pointer;font-weight:700;margin-top:6px">💬 Ce qui marche, ce qui fait peur</summary>
       <div style="margin-top:6px"><b>✅ Arguments qui ont marché</b>${liste(st.argsOk, "argument_ok")}</div>
