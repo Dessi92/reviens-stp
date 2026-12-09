@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="109">
+<meta name="app-version" content="110">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1929,7 +1929,7 @@ function demoExemple(){
   return D;
 }
 const DEMO_LUCAS = "0600000005", DEMO_MADAME = "0600000006";   // démo en 2 étapes : Lucas → réduction, Mme Martin → roue
-function recommencerDemo(){ try{ localStorage.removeItem("fidelite_demo_v2"); }catch(e){} location.replace(location.pathname + location.search); }
+function recommencerDemo(){ try{ localStorage.removeItem("fidelite_demo_v2"); localStorage.removeItem(DEMO_PERSO); }catch(e){} location.replace(location.pathname + location.search); }
 
 // Démo (01/12/2026, demande de Dessi) : elle repart TOUJOURS du même point à chaque nouvelle ouverture
 // (nouvel onglet, appli rouverte, « Quitter la démo »), mais garde tout tant qu'on est dedans (clients créés, fiches…).
@@ -1946,6 +1946,38 @@ async function empreinteCode(t){
 }
 function demoDeverrouillee(){ try{ return localStorage.getItem(DEMO_CLE) === DEMO_EMPREINTE; }catch(e){ return false; } }
 function deverrouillerDemo(){ try{ localStorage.setItem(DEMO_CLE, DEMO_EMPREINTE); }catch(e){} }
+// Démo personnalisée à distance (09/12/2026) : Dessi envoie la photo d'un logo à Claude, qui la met dans la base (demo_perso).
+// Les tablettes en démo demandent toutes les 20 s s'il y a du nouveau (et se signalent : appareil au hasard, aucune donnée perso).
+// Nouvelle personnalisation → nom + logo + couleurs appliqués tout de suite. « Réinitialiser » l'enlève (commerce suivant).
+const DEMO_DISTANCE = DEMO_AVEC_CODE && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // jamais depuis les tests (PC)
+const DEMO_PERSO = "stp_demo_perso", DEMO_PERSO_VU = "stp_demo_perso_vu", DEMO_APPAREIL = "stp_demo_appareil";
+function demoPersoAppliquer(D){
+  try{
+    const P = JSON.parse(localStorage.getItem(DEMO_PERSO) || "null");
+    if (P && D && D.commerce){ if (P.nom) D.commerce.nom = P.nom; if (P.perso){ D.commerce.perso = P.perso; D.commerce.theme = "perso"; } }
+  }catch(e){}
+}
+function demoPersoNouvelle(p){   // renvoie vrai si la personnalisation reçue est nouvelle (et la garde)
+  if (!p || !p.version || (!p.nom && !p.perso)) return false;
+  let vu = null; try{ vu = localStorage.getItem(DEMO_PERSO_VU); }catch(e){}
+  if (vu === String(p.version)) return false;
+  try{ localStorage.setItem(DEMO_PERSO_VU, String(p.version)); localStorage.setItem(DEMO_PERSO, JSON.stringify({nom:p.nom || null, perso:p.perso || null})); }catch(e){ return false; }
+  return true;
+}
+async function demoSignal(){
+  if (!DEMO_DISTANCE || !navigator.onLine || document.visibilityState === "hidden") return;
+  let id = null;
+  try{ id = localStorage.getItem(DEMO_APPAREIL); if (!id){ id = crypto.randomUUID(); localStorage.setItem(DEMO_APPAREIL, id); } }catch(e){}
+  try{
+    const r = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/demo_signal", {method:"POST",
+      headers:{apikey:CFG.SUPABASE_ANON_KEY, Authorization:"Bearer " + CFG.SUPABASE_ANON_KEY, "Content-Type":"application/json"},
+      body:JSON.stringify({p_appareil:id, p_info:navigator.userAgent.slice(0, 200)})});
+    if (!r.ok) return;
+    const p = await r.json();
+    if (typeof courant !== "undefined" && courant) return;          // pas pendant qu'un client est à l'écran
+    if (demoPersoNouvelle(p)) location.reload();
+  }catch(e){}
+}
 function demanderCodeDemo(){
   return new Promise(ok => {
     $("codeDemoFond").classList.remove("cache"); setTimeout(()=> $("codeDemo").focus(), 100);
@@ -1981,6 +2013,7 @@ function apiDemo(){
   demoNouvelleSeance();
   try{ D = JSON.parse(localStorage.getItem(CLE)); }catch(e){}
   if (!D || !D.commerce) D = demoExemple();
+  demoPersoAppliquer(D);
   if (D.commerce.sms_active === undefined || D.commerce.sms_solde === undefined) Object.assign(D.commerce, {sms_active:true, sms_solde:0, sms_inclus:0});
   if (!D.sms_recharges) D.sms_recharges = [{montant:20, mode:"carte", cree_le:new Date(Date.now() - 13*864e5).toISOString()}];
   if (!D.sms_lots) D.sms_lots = smsLotsExemple(D);
@@ -3173,6 +3206,7 @@ async function demarrer(){
     $("bQuitterDemo").addEventListener("click", ()=>{ try{ localStorage.removeItem("fidelite_demo_v2"); sessionStorage.removeItem(DEMO_SESSION); }catch(e){} });
     demoVeille();
     API = apiDemo();
+    if (DEMO_DISTANCE){ setTimeout(demoSignal, 1500); setInterval(demoSignal, 20000); }
   } else {
     await chargerScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
     const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
