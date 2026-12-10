@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="111">
+<meta name="app-version" content="112">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -549,6 +549,20 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .pRapides button{border:1px solid var(--bord);background:var(--carte);color:var(--texte);border-radius:20px;padding:6px 10px;font-size:13px;cursor:pointer}
   #prospFond .boite{text-align:left}
   @media (max-width:500px){ .tunnel{gap:4px} .tunnel b{font-size:20px} .tunnel span{font-size:11px} }
+  /* Classement des commerces (10/12/2026) */
+  .rangPuce{display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin:10px auto 0;padding:6px 14px;border-radius:999px;border:2px solid var(--rc,#b08d57);background:#fff;font:inherit;font-size:14px;color:#3a2a1a;cursor:pointer}
+  .rangPuce b{color:var(--rc,#b08d57)}
+  .rangPuce .rangBarre{width:160px;height:6px;border-radius:3px;background:#eee;overflow:hidden}
+  .rangPuce .rangBarre i{display:block;height:100%;background:var(--rc,#b08d57)}
+  #rangFond{z-index:50}
+  #rangFond .boite{text-align:center;border:4px solid var(--rc,#b08d57)}
+  #rangEmo{font-size:72px;line-height:1.1}
+  #rangTitre{color:var(--rc,#b08d57);margin:6px 0}
+  .rangEchelle{list-style:none;padding:0;margin:10px 0;text-align:left}
+  .rangEchelle li{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;font-size:15px}
+  .rangEchelle li.fait{opacity:.75}
+  .rangEchelle li.ici{background:#fff7e0;font-weight:700;opacity:1}
+  .rangEchelle li span:last-child{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -558,13 +572,13 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
 <main id="ecranConnexion" class="cache">
   <div class="logo"><img id="cxLogo" src="icone.svg" alt=""><h1 id="cxTitre">Reviens STP</h1><p id="cxSous">Le programme de fidélité de votre commerce</p></div>
   <div class="carte">
-    <p class="parInvite cache" id="cxInvite">🤝 Un commerçant vous a invité : <b>250 SMS offerts</b> pour votre première promo (125 SMS de bienvenue + 125 SMS grâce à lui).</p>
+    <p class="parInvite cache" id="cxInvite">🤝 Un commerçant vous a invité : <b>125 SMS offerts en plus</b> pour votre première promo, en plus des SMS gagnés avec le classement.</p>
     <div class="onglets">
       <button id="ongConnexion" class="actif">Se connecter</button>
       <button id="ongInscription">Créer un compte</button>
     </div>
     <div id="champNomCommerce" class="cache">
-      <p class="note" id="cxBienvenue" style="margin:0 0 6px">🎁 <b>125 SMS offerts</b> à l'ouverture de votre compte, pour essayer tout de suite une promo à vos clients.</p>
+      <p class="note" id="cxBienvenue" style="margin:0 0 6px">🏆 <b>Jusqu'à 550 SMS offerts</b> : 20 SMS à l'ouverture de votre compte, puis des SMS offerts à chaque nouveau rang du classement (plus vous inscrivez de clients, plus vous montez).</p>
       <label for="cxNom">Nom du commerce</label>
       <input id="cxNom" type="text" placeholder="ex. Terrine" autocomplete="organization">
       <label for="cxTel">Téléphone portable du commerce</label>
@@ -766,6 +780,16 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p id="moisPlus" style="font-size:16px;margin:12px 0 4px"></p>
     <p class="note" id="moisNote"></p>
     <button class="btn principal" id="bMoisOk" style="width:100%">Merci ! 👍</button>
+  </div>
+</div>
+<div id="rangFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="rangTitre">
+  <div class="boite">
+    <div id="rangEmo"></div>
+    <h2 id="rangTitre"></h2>
+    <p id="rangTexte" style="font-size:18px"></p>
+    <p class="note" id="rangSuite"></p>
+    <button class="btn principal" id="bRangPromo" style="width:100%;margin-bottom:8px">📱 Envoyer une promo avec mes SMS</button>
+    <button class="btn gris" id="bRangOk" style="width:100%">Super ! 🎉</button>
   </div>
 </div>
 <div id="palierFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="palierTitre">
@@ -1013,6 +1037,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <h1 id="aTitre"></h1>
     <p class="sous cache" id="aSous"></p>
     <div class="trait"></div>
+    <button class="rangPuce cache" id="aRang" type="button" title="Mon classement"></button>
   </div>
   <div class="carte" id="carteRecherche">
     <button class="btn principal cache" id="bActiver" type="button">🚀 Activer ma période d'essai</button>
@@ -1215,9 +1240,20 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <span class="cFleche" aria-hidden="true">›</span>
     </summary>
     <div class="reglCorps">
-    <p class="note">Présentez Reviens STP à un commerçant que vous connaissez : il reçoit <b>250 SMS offerts</b> dès son inscription (125 SMS de bienvenue + 125 SMS grâce à vous). Et vous, plus vous présentez de commerces, plus vous gagnez, dès que chacun paie sa première facture :<br>1er commerce : <b>125 SMS offerts</b> · 2e : <b>250 SMS offerts</b> · 3e : 🏆 <b>1 mois d'abonnement offert</b> (49 €). Puis ça recommence.</p>
+    <p class="note">Présentez Reviens STP à un commerçant que vous connaissez : il reçoit <b>125 SMS offerts en plus</b> dès son inscription, grâce à vous. Et vous, plus vous présentez de commerces, plus vous gagnez, dès que chacun paie sa première facture :<br>1er commerce : <b>125 SMS offerts</b> · 2e : <b>250 SMS offerts</b> · 3e : 🏆 <b>1 mois d'abonnement offert</b> (49 €). Puis ça recommence.</p>
     <div id="parContenu"><p class="note">Chargement…</p></div>
     <div id="msgParrain"></div>
+    </div>
+  </details>
+  <details class="carte compte" id="carteClassement">
+    <summary>
+      <span class="cIcone">🏆</span>
+      <span class="cTexte"><b>Mon classement</b><small>Votre rang et les SMS offerts à chaque rang</small></span>
+      <span class="cFleche" aria-hidden="true">›</span>
+    </summary>
+    <div class="reglCorps">
+    <div id="rangContenu"><p class="note">Chargement…</p></div>
+    <p class="note">Plus vous inscrivez de clients, plus vous montez : chaque nouveau rang donne des SMS offerts dans votre porte-monnaie SMS (550 SMS en tout jusqu'à Mythique). Un rang atteint n'est jamais perdu. Seuls comptent de vrais clients, inscrits avec leur accord.</p>
     </div>
   </details>
   <details class="carte compte" id="carteBilan">
@@ -1492,7 +1528,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <thead><tr><th>Nouveau commerce</th><th>Présenté par</th><th class="n">Inscrit le</th><th class="n">1re facture payée</th></tr></thead>
       <tbody id="gParrains"></tbody>
     </table></div>
-    <p class="note">Tout nouveau commerce reçoit 125 SMS de bienvenue à l'ouverture du compte ; avec un code, 125 SMS de plus (250 en tout, automatique). Quand il a payé sa première facture, touchez « 1re facture payée » : celui qui l'a présenté reçoit 125 SMS (1er filleul payant), 250 SMS (2e) ou 1 mois offert (3e), puis ça recommence. Les SMS sont automatiques ; pour le mois (🏆), mettez sa prochaine facture à 0 € dans Stripe. Les mois offerts comptent dans l'année (pas d'année à 13 mois).</p>
+    <p class="note">Tout nouveau commerce reçoit 20 SMS à l'ouverture (rang Bois), puis des SMS à chaque rang du classement (550 en tout jusqu'à 1 000 clients) ; avec un code, 125 SMS de plus (automatique). Quand il a payé sa première facture, touchez « 1re facture payée » : celui qui l'a présenté reçoit 125 SMS (1er filleul payant), 250 SMS (2e) ou 1 mois offert (3e), puis ça recommence. Les SMS sont automatiques ; pour le mois (🏆), mettez sa prochaine facture à 0 € dans Stripe. Les mois offerts comptent dans l'année (pas d'année à 13 mois).</p>
   </div>
   <div class="carte" id="carteVendeurs">
     <h2>🧑‍💼 Vendeurs</h2>
@@ -1864,6 +1900,9 @@ function apiSupabase(sb){
     async courbe(n, id){ return v(await sb.rpc("bilan_courbe", {p_jours:n, p_commerce:id || null})); },
     // Bilan du mois dernier (comptages seulement) : son commerce, ou n'importe lequel pour le gérant
     async bilanMois(id){ return v(await sb.rpc("bilan_mois", {p_commerce:id || null})); },
+    // Classement (10/12/2026) : rangs atteints, nombre de clients, « top % » anonyme
+    async classement(){ return v(await sb.rpc("mon_classement")); },
+    async classementVu(){ v(await sb.rpc("classement_vu")); },
     async rechargerCommerce(){ return v(await sb.from("commerces").select("*").eq("id", SESSION.commerce.id).single()); },
     // Support
     async supEnvoyer(texte){ v(await sb.from("messages_support").insert({texte})); },
@@ -2208,6 +2247,20 @@ function apiDemo(){
       return S.map(x => { const c = compte(x.de, x.a), a = valide ? compte(x.de_av, x.a_av) : [null, null, null];
         return {debut:x.de.toISOString(), passages:c[0], nouveaux:c[1], reductions:c[2], passages_avant:a[0], nouveaux_avant:a[1], reductions_avant:a[2], jours_ref:null}; });
     },
+    // Classement (démo) : comme la vraie base, chaque nouveau rang crédite ses SMS une seule fois ; la démo part « déjà classée »
+    async classement(){
+      const n = D.clients.length;
+      if (!D.rangs) D.rangs = RANGS.filter(r => r.seuil <= n).map(r => ({seuil:r.seuil, sms:0, atteint_le:new Date().toISOString(), vu:true}));
+      for (const r of RANGS) if (r.seuil <= n && !D.rangs.some(x => x.seuil === r.seuil)){
+        D.rangs.push({seuil:r.seuil, sms:r.sms, atteint_le:new Date().toISOString(), vu:false});
+        const e = Math.round(r.sms * SMS_PRIX * 100) / 100;
+        D.commerce.sms_solde = Math.round(((D.commerce.sms_solde || 0) + e) * 100) / 100;
+        (D.sms_recharges = D.sms_recharges || []).push({montant:e, mode:"rang", cree_le:new Date().toISOString()});
+      }
+      sauver();
+      return {clients:n, commerces:40, top:Math.max(5, Math.min(90, 70 - Math.floor(n / 3))), atteints:copie(D.rangs).sort((a,b)=>a.seuil-b.seuil)};
+    },
+    async classementVu(){ for (const r of D.rangs || []) r.vu = true; sauver(); },
     async bilanMois(id){
       if (id && id !== "demo"){   // commerces d'exemple de l'espace gérant : chiffres inventés mais stables
         const k = id === "ex1" ? 1 : 0.15, x = f => Math.round(f * k);
@@ -2712,7 +2765,7 @@ async function afficherSms(){
   $("smsPrixTxt").textContent = `${(SMS_PRIX * 100).toLocaleString("fr-FR", {maximumFractionDigits:1})} centimes`;
   RECH = null; $("smsRechAutre").value = ""; message("msgSmsRech", "");
   $("smsRechHisto").innerHTML = SMS_ETAT && (SMS_ETAT.recharges || []).length ? "Dernières recharges : " + SMS_ETAT.recharges.slice(0, 5)
-    .map(r=>`${dateCourte(r.cree_le)} ${Number(r.montant) > 0 ? "+" : ""}${eurosSms(Number(r.montant))}${r.mode === "manuel" ? " (support)" : r.mode === "rembourse" ? " (SMS non partis, remboursés)" : r.mode === "parrainage" ? " (🤝 parrainage)" : r.mode === "bienvenue" ? " (🎁 SMS de bienvenue)" : ""}`).join(" · ") : "";
+    .map(r=>`${dateCourte(r.cree_le)} ${Number(r.montant) > 0 ? "+" : ""}${eurosSms(Number(r.montant))}${r.mode === "manuel" ? " (support)" : r.mode === "rembourse" ? " (SMS non partis, remboursés)" : r.mode === "parrainage" ? " (🤝 parrainage)" : r.mode === "bienvenue" ? " (🎁 SMS de bienvenue)" : r.mode === "rang" ? " (🏆 classement)" : ""}`).join(" · ") : "";
   majAvisPrix();
   const e = SMS_ETAT;
   $("smsBandeau").innerHTML = DEMO ? "🎬 <b>Démo</b> : aucun SMS n'est vraiment envoyé. Essayez d'écrire une promo pour voir ce que reçoit le client."
@@ -3749,7 +3802,7 @@ async function rappelPremierePromo(maintenant = new Date()){
   try{ r = Object.assign(r, JSON.parse(localStorage.getItem(CLE_PROMO_OFFERTE) || "{}")); }catch(e){}
   if (r.n >= 3 || maintenant.getTime() - r.le < 7 * 864e5) return false;
   let e; try{ e = await API.smsEtat(); }catch(x){ return false; }
-  if (!e || e.derniere_promo || Number(e.solde) < 5 || !(e.recharges || []).some(x => x.mode === "bienvenue")) return false;
+  if (!e || e.derniere_promo || Number(e.solde) < 5 || !(e.recharges || []).some(x => x.mode === "bienvenue" || x.mode === "rang")) return false;
   let l; try{ l = await API.liste(); }catch(x){ return false; }
   const n = (l || []).filter(c => c.accord_sms).length;
   if (n < PROMO_OFFERTE_MIN) return false;
@@ -3831,6 +3884,72 @@ async function afficherAlertesGerant(){
   $("gAlertes").innerHTML = a.map(t => `<div class="msg info alerteCommerce">${t}</div>`).join("");
 }
 
+// ---------- Classement des commerces (10/12/2026, « OK classement » de Dessi) ----------
+// Même liste que la fonction rangs() de la base. Chaque rang donne ses SMS une seule fois ; un rang n'est jamais perdu.
+const RANGS = [
+  {seuil:0, nom:"Bois", emo:"🪵", c:"#8d6e4f", sms:20}, {seuil:10, nom:"Bronze I", emo:"🥉", c:"#b0703a", sms:10},
+  {seuil:25, nom:"Bronze II", emo:"🥉", c:"#b0703a", sms:15}, {seuil:50, nom:"Argent I", emo:"🥈", c:"#8a95a5", sms:20},
+  {seuil:75, nom:"Argent II", emo:"🥈", c:"#8a95a5", sms:20}, {seuil:100, nom:"Or I", emo:"🥇", c:"#c9a227", sms:25},
+  {seuil:150, nom:"Or II", emo:"🥇", c:"#c9a227", sms:30}, {seuil:200, nom:"Platine I", emo:"💠", c:"#3a9aa8", sms:40},
+  {seuil:250, nom:"Platine II", emo:"💠", c:"#3a9aa8", sms:40}, {seuil:300, nom:"Diamant I", emo:"💎", c:"#3b6fd6", sms:50},
+  {seuil:400, nom:"Diamant II", emo:"💎", c:"#3b6fd6", sms:50}, {seuil:500, nom:"Légende I", emo:"🔥", c:"#d9480f", sms:60},
+  {seuil:750, nom:"Légende II", emo:"🔥", c:"#d9480f", sms:70}, {seuil:1000, nom:"Mythique", emo:"👑", c:"#7b2cbf", sms:100}];
+// Rang du commerce : d'après son nombre de clients, sans jamais descendre sous un rang déjà atteint
+function rangInfo(n, atteints = []){
+  let i = 0;
+  RANGS.forEach((r, k) => { if (n >= r.seuil || atteints.some(a => a.seuil === r.seuil)) i = Math.max(i, k); });
+  const rang = RANGS[i], suivant = RANGS[i + 1] || null;
+  const pct = suivant ? Math.max(0, Math.min(100, Math.round(100 * (n - rang.seuil) / (suivant.seuil - rang.seuil)))) : 100;
+  return {i, rang, suivant, reste:suivant ? Math.max(1, suivant.seuil - n) : 0, pct};
+}
+const texteTop = cl => cl && cl.top && cl.top <= 50 ? `Vous êtes dans le top ${cl.top} % des commerces Reviens STP.` : "";
+let CLASSEMENT = null;
+function afficherClassement(cl){
+  CLASSEMENT = cl;
+  const z = $("aRang");
+  if (!cl || ADMIN){ z.classList.add("cache"); return; }
+  const n = Number(cl.clients) || 0, r = rangInfo(n, cl.atteints || []);
+  z.style.setProperty("--rc", r.rang.c);
+  z.innerHTML = `<span>${r.rang.emo} <b>${r.rang.nom}</b> · ${r.suivant ? `plus que ${pluriel(r.reste, "client")} → ${r.suivant.emo} ${r.suivant.nom}` : `${n} clients`}</span>`
+    + (r.suivant ? `<span class="rangBarre"><i style="width:${r.pct}%"></i></span>` : "");
+  z.classList.remove("cache");
+  const faits = new Set((cl.atteints || []).map(a => a.seuil));
+  $("rangContenu").innerHTML = `<p style="font-size:18px;margin:4px 0">${r.rang.emo} Votre rang : <b style="color:${r.rang.c}">${r.rang.nom}</b> · ${pluriel(n, "client")}</p>`
+    + (r.suivant ? `<p class="note" style="margin:0">Encore <b>${pluriel(r.reste, "client")}</b> pour passer ${r.suivant.emo} <b>${r.suivant.nom}</b> et gagner <b>${r.suivant.sms} SMS offerts</b>.</p>` : `<p class="note" style="margin:0">Rang le plus haut atteint : bravo, quelle boutique ! 👑</p>`)
+    + (texteTop(cl) ? `<p class="note" style="margin:4px 0 0">🏅 ${texteTop(cl)}</p>` : "")
+    + `<ul class="rangEchelle">${RANGS.map((x, k) => `<li class="${k === r.i ? "ici" : faits.has(x.seuil) || k < r.i ? "fait" : ""}"><span>${k <= r.i ? "✓" : "○"} ${x.emo} ${x.nom}</span><span>${x.seuil ? `${x.seuil.toLocaleString("fr-FR")} clients` : "ouverture"} · +${x.sms} SMS</span></li>`).join("")}</ul>`;
+}
+// Montée de rang : grande fenêtre pour le plus haut rang pas encore vu (avec les SMS gagnés), puis « vu »
+function montrerRang(cl, nouveaux){
+  const n = Number(cl.clients) || 0, haut = RANGS.find(r => r.seuil === Math.max(...nouveaux.map(a => a.seuil)));
+  const sms = nouveaux.reduce((t, a) => t + (Number(a.sms) || 0), 0), info = rangInfo(n, cl.atteints || []);
+  $("rangFond").style.setProperty("--rc", haut.c);
+  $("rangEmo").textContent = haut.emo;
+  $("rangTitre").textContent = haut.seuil ? `Vous passez ${haut.nom} !` : "Bienvenue : rang Bois !";
+  $("rangTexte").innerHTML = (haut.seuil ? `Bravo, <b>${pluriel(n, "client")}</b> dans votre fichier ! ` : "Votre classement commence aujourd'hui. ")
+    + (sms ? `<br>🎁 <b>+${sms} SMS offerts</b> dans votre porte-monnaie SMS.` : "");
+  $("rangSuite").textContent = [info.suivant ? `Prochain rang : ${info.suivant.emo} ${info.suivant.nom} à ${info.suivant.seuil} clients (+${info.suivant.sms} SMS).` : "Vous avez atteint le rang le plus haut !", texteTop(cl)].filter(Boolean).join(" ");
+  $("bRangPromo").classList.toggle("cache", !sms);
+  $("rangFond").classList.remove("cache");
+  confettis(); fete(true, [haut.emo, "🎉", "✨", haut.emo, "⭐"]);
+  setTimeout(() => fete(true, [haut.emo, "🎉", "✨"]), 1300);
+}
+async function verifierRang(){
+  if (!SESSION || !SESSION.commerce || ADMIN) return false;
+  if (!$("roueFond").classList.contains("cache") || !$("palierFond").classList.contains("cache")) { setTimeout(verifierRang, 2000); return false; }   // la roue et la fête d'abord
+  let cl; try{ cl = await API.classement(); }catch(e){ return false; }
+  afficherClassement(cl);
+  const nouveaux = (cl.atteints || []).filter(a => !a.vu);
+  if (!nouveaux.length || !$("rangFond").classList.contains("cache")) return false;
+  montrerRang(cl, nouveaux);
+  try{ await API.classementVu(); }catch(e){}
+  return true;
+}
+function fermerRang(){ $("rangFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); }
+$("bRangOk").onclick = fermerRang;
+$("bRangPromo").onclick = ()=>{ fermerRang(); montrer("ecranSms"); };
+$("aRang").onclick = ()=>{ montrer("ecranReglages"); const d = $("carteClassement"); d.open = true; setTimeout(() => d.scrollIntoView({block:"start"}), 50); };
+
 // Paliers du nombre de clients : fenêtre de fête la veille (99 → « plus qu'un client ») et le jour du palier (100)
 // Une seule fois par palier et par appareil (souvenir dans le navigateur de la tablette).
 const PALIERS_CLIENTS = [50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000];
@@ -3840,6 +3959,7 @@ async function verifierPalierClients(){
   let n; try{ n = (await API.liste()).length; }catch(e){ return; }
   const p = PALIERS_CLIENTS.find(x => n === x - 1 || n === x);
   if (!p) return;
+  if (n === p && RANGS.some(r => r.seuil === p)) return;   // palier qui est aussi un rang : c'est la fenêtre du classement qui fête
   // « veille2 » (23/11/2026) : nouvelle grande fenêtre, montrée même si l'ancienne petite a déjà été vue
   const veille = n === p - 1, cle = `reviens_palier_${SESSION.commerce.id}_${p}_${veille ? "veille2" : "atteint"}`;
   try{ if (localStorage.getItem(cle)) return; localStorage.setItem(cle, "1"); }catch(e){}
@@ -4002,6 +4122,7 @@ function creer(gros){
       noterAvis(c);
       verifierRoue(c);
       setTimeout(verifierPalierClients, 1500);
+      setTimeout(verifierRang, 1800);
     }catch(e){ message("msgAccueil", e.message, "err"); }
   });
 }
@@ -4338,7 +4459,7 @@ async function afficherParrainage(){
     ${p.prochaine ? `<p class="note" style="text-align:center">${p.prochaine === "mois" ? "🏆" : "🎁"} Prochain commerce présenté : vous gagnez <b>${PAR_TEXTE[p.prochaine]}</b>.</p>` : ""}
     ${f.length ? `<ul class="parFil">${f.map(x=>`<li><span>${echapper(x.nom)}</span><span class="note">${x.valide_le ? `✓ ${PAR_TEXTE[x.recompense] || "validé"}` : "en attente"}</span></li>`).join("")}</ul>` : ""}
     ${f.length && payes < f.length ? `<p class="note">« En attente » : votre cadeau arrive quand ce commerce paie sa première facture.</p>` : ""}
-    ${p.parrain ? `<p class="note" style="margin-top:14px">Vous avez été présenté par <b>${echapper(p.parrain)}</b> : ${p.sms_filleul || 125} SMS offerts dans votre porte-monnaie SMS, en plus de vos 125 SMS de bienvenue.</p>` : ""}
+    ${p.parrain ? `<p class="note" style="margin-top:14px">Vous avez été présenté par <b>${echapper(p.parrain)}</b> : ${p.sms_filleul || 125} SMS offerts dans votre porte-monnaie SMS, en plus des SMS du classement.</p>` : ""}
     ${p.peut_saisir ? `
       <label for="parSaisie" style="margin-top:16px">Un commerçant vous a présenté Reviens STP ? Entrez son code</label>
       <div class="parBtns"><input id="parSaisie" type="text" maxlength="6" placeholder="ex. 3F9A2C" autocapitalize="characters" autocomplete="off" style="flex:1 1 140px">
@@ -4348,7 +4469,7 @@ async function afficherParrainage(){
     catch(e){ prompt("Copiez ce lien :", lien); }
   };
   $("bParPartager").onclick = async ()=>{
-    const texte = `Je fidélise mes clients avec Reviens STP, une carte de fidélité simple sur tablette ou téléphone. Avec mon code ${p.code}, tu reçois 250 SMS offerts pour ta première promo (125 de plus que sans code) :`;
+    const texte = `Je fidélise mes clients avec Reviens STP, une carte de fidélité simple sur tablette ou téléphone. Avec mon code ${p.code}, tu reçois 125 SMS offerts en plus pour ta première promo :`;
     if (navigator.share){ try{ await navigator.share({title:"Reviens STP", text:texte, url:lien}); }catch(e){} }
     else $("bParCopier").click();
   };
@@ -4383,7 +4504,7 @@ function etapesTuto(){
     {ecran:R, cible:"rThemes", titre:"Vos thèmes 🎨", texte:"Choisissez le décor et les couleurs qui ressemblent à votre commerce : boulangerie, pizzeria, charcuterie… Un thème sur mesure, avec votre logo et vos couleurs, est possible sur demande."},
     roue ? {ecran:R, cible:"carteRoue", titre:"Votre roue de la fortune 🎡", texte:"Vous choisissez tout : le texte des cadeaux, leurs chances de tomber, et tous les combien de passages la roue apparaît. Le règlement du jeu est prêt à imprimer."}
          : {ecran:R, titre:"La roue de la fortune 🎡", texte:"En option : tous les X passages, le client en caisse fait tourner une roue et gagne un cadeau. Vous choisissez entièrement les cadeaux, leurs chances et la fréquence. Pour l'activer, écrivez-nous au support 💬."},
-    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 250 SMS offerts (125 de plus que sans code). Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."});
+    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts en plus. Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."});
   e.forEach((x, i)=> x.titre = `${i + 1}. ${x.titre}`);
   return [{titre:"Bienvenue 👋", texte:"En 1 minute, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
     ...e,
@@ -4959,7 +5080,7 @@ async function verifierNotifs(){
     const co = await API.rechargerCommerce();
     if (co && SESSION) for (const k of ["roue_active","roue","roue_compteur","roue_depuis","palier_roue"]) if (k in co) SESSION.commerce[k] = co[k];
   }catch(e){}
-  if (!ADMIN){ if (!(await rappelBilanMois())) rappelPremierePromo(); return; }   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
+  if (!ADMIN){ if (await verifierRang()) return; if (!(await rappelBilanMois())) rappelPremierePromo(); return; }   // classement (montée de rang) d'abord   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
   try{
     const n = await API.adminSupNonLus();
     badge("badgeGerant", n);
