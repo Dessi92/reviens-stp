@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="112">
+<meta name="app-version" content="113">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1368,7 +1368,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <div id="smsBandeau" class="smsBandeau"></div>
     <div class="chiffres" id="smsChiffres" style="margin-bottom:0"></div>
   </div>
-  <div class="carte">
+  <div class="carte" id="carteSmsRech">
     <h2>💳 Recharger mon porte-monnaie SMS</h2>
     <p class="note" style="margin-top:-6px">Rechargez d'avance, puis envoyez : chaque SMS est payé avec ce solde (<b id="smsPrixTxt">8 centimes</b> le SMS). Le solde n'expire jamais.</p>
     <div class="smsRech" id="smsRechChoix"></div>
@@ -1379,7 +1379,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <div id="msgSmsRech"></div>
     <div id="smsRechHisto" class="note"></div>
   </div>
-  <div class="carte">
+  <div class="carte" id="carteSmsPromo">
     <h2>📣 Envoyer une promo</h2>
     <p class="note" style="margin-top:-6px">Un SMS aux clients que vous choisissez (tous, ou seulement certains). Idéal pour une offre du week-end, un nouveau produit, une fermeture…</p>
     <p class="note" id="smsConseil">💡 <b>Conseil</b> : au plus <b>une promo par semaine</b>, même dans les périodes chargées (fêtes, rentrée…). Au-delà, c'est trop : vos clients se lassent et répondent STOP.</p>
@@ -1404,7 +1404,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <button class="btn principal" id="bSmsPromo">Envoyer</button>
     <div id="msgSmsPromo"></div>
   </div>
-  <div class="carte">
+  <div class="carte" id="carteSmsAuto">
     <h2>🤖 Envois automatiques</h2>
     <p class="note" style="margin-top:-6px">Chaque jour à 10 h (sauf le dimanche et les jours fériés), l'application regarde qui relancer et envoie le SMS toute seule. Un client reçoit chaque message une seule fois, jusqu'à son prochain passage.</p>
     <div class="smsBloc">
@@ -4074,9 +4074,10 @@ $("pave").addEventListener("click", e=>{
   if (navigator.vibrate) try{ navigator.vibrate(10); }catch(_){}
   majPropositions();
 });
-// Propositions pendant la saisie (02/12/2026, essai chez Terrine) : à partir de 6 chiffres, si 1 ou 2 clients de la copie
-// gardée sur la tablette commencent par ces chiffres, on propose leur prénom (jamais le numéro). Rien n'est choisi tout seul.
-const propositionsActives = () => lireHL("propositions", false) === true;
+// Propositions pendant la saisie (02/12/2026, essai chez Terrine ; activées partout par défaut en v113) : à partir de 6 chiffres,
+// si 1 ou 2 clients de la copie gardée sur la tablette commencent par ces chiffres, on propose leur prénom (jamais le numéro).
+// Rien n'est choisi tout seul. Chaque tablette peut les couper dans ⚙️ « Saisie du numéro ».
+const propositionsActives = () => lireHL("propositions", true) !== false;
 function prenomSeul(nom){
   const m = String(nom || "").trim().split(/\s+/);
   if (!m[0]) return "Client sans nom";
@@ -4487,26 +4488,43 @@ async function afficherParrainage(){
 }
 
 // ---------- Tutoriel (proposé à la création du compte, revu depuis ⚙️) ----------
+// RÈGLE (12/12/2026) : chaque nouvelle fonction visible par le commerçant ajoute ici son étape (courte, simple),
+// et chaque fonction modifiée met son texte à jour. Le test « Tutoriel » vérifie que chaque étape montre bien quelque chose.
 function etapesTuto(){
-  const c = SESSION.commerce, pts = c.points_par_passage, roue = !!c.roue_active, R = "ecranReglages";
+  const c = SESSION.commerce, pts = c.points_par_passage, roue = !!c.roue_active, R = "ecranReglages", S = "ecranSms";
+  const bonus = Number(c.bonus_accord_sms) || 0;
   const e = [
-    {ecran:"ecranAccueil", cible:"tel", titre:"Le numéro du client", texte:"En caisse, demandez son numéro de téléphone et tapez-le ici avec le clavier. Pas de carte, rien à installer pour le client."},
-    {ecran:"ecranAccueil", cible:"bChercher", titre:"Valider", texte:"Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, son accord pour les SMS, et sa carte est créée avec ses premiers points."},
-    {ecran:"ecranAccueil", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Une erreur ? « Annuler ces points » juste en dessous. ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`} Les points, le palier et la réduction se règlent entièrement comme vous voulez, on va voir où.`},
+    // --- En caisse ---
+    {ecran:"ecranAccueil", cible:"tel", titre:"Le numéro du client", texte:"En caisse, demandez son numéro de téléphone et tapez-le ici. Pas de carte à sortir, rien à installer pour le client."},
+    {ecran:"ecranAccueil", cible:"tel", titre:"Le prénom proposé 👤", texte:"Dès 6 chiffres, si le client est déjà connu, son prénom apparaît au-dessus du clavier (jamais son numéro). Touchez-le pour aller plus vite, ou continuez à taper."},
+    {ecran:"ecranAccueil", cible:"bChercher", titre:"Valider", texte:`Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, et s'il accepte de recevoir vos SMS (on ne coche jamais à sa place).${bonus ? ` Il gagne ${bonus} points offerts s'il accepte.` : ""} Sa carte est créée avec ses premiers points.`},
+    {ecran:"ecranAccueil", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Un gros panier ? Le petit bouton juste dessous donne plus de points (si vous l'avez activé). Une erreur ? « Annuler ces points ». ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`}`},
   ];
-  if (roue) e.push({ecran:"ecranAccueil", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois. Ses cadeaux se règlent aussi, juste après."});
+  if (roue) e.push({ecran:"ecranAccueil", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois."});
   e.push(
+    {ecran:"ecranAccueil", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez comme d'habitude : les points sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient."},
+    {ecran:"ecranAccueil", cible:"aRang", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Touchez votre badge pour voir le prochain rang."},
+    // --- Les boutons du haut ---
     {cible:"bListe", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
-    {cible:"bSms", titre:"SMS 📱", texte:"Envoyez une promo à vos clients en un geste, ou laissez l'application relancer toute seule ceux qui ne sont pas venus depuis longtemps."},
+    {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
+    {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
+    {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
+    {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite. Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
     {cible:"bSupport", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
     {ecran:"ecranAccueil", cible:"bReglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
+    // --- Réglages ---
     {ecran:R, cible:"#ecranReglages .etape", titre:"Votre programme", texte:"Points gagnés à chaque passage, palier à atteindre, pourcentage de réduction, et en option un bonus pour les gros paniers : tout se règle comme vous voulez, à tout moment."},
     {ecran:R, cible:"rThemes", titre:"Vos thèmes 🎨", texte:"Choisissez le décor et les couleurs qui ressemblent à votre commerce : boulangerie, pizzeria, charcuterie… Un thème sur mesure, avec votre logo et vos couleurs, est possible sur demande."},
+    {ecran:R, cible:"carteSaisie", titre:"Saisie du numéro ⌨️", texte:"Ici, vous pouvez couper (ou remettre) le prénom proposé pendant la saisie, pour cette tablette."},
     roue ? {ecran:R, cible:"carteRoue", titre:"Votre roue de la fortune 🎡", texte:"Vous choisissez tout : le texte des cadeaux, leurs chances de tomber, et tous les combien de passages la roue apparaît. Le règlement du jeu est prêt à imprimer."}
          : {ecran:R, titre:"La roue de la fortune 🎡", texte:"En option : tous les X passages, le client en caisse fait tourner une roue et gagne un cadeau. Vous choisissez entièrement les cadeaux, leurs chances et la fréquence. Pour l'activer, écrivez-nous au support 💬."},
-    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts en plus. Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."});
+    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts en plus. Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."},
+    {ecran:R, cible:"carteClassement", titre:"Mon classement 🏆", texte:"Votre rang, le nombre de clients qu'il vous manque pour le suivant, et les SMS offerts à chaque rang."},
+    {ecran:R, cible:"carteBilan", titre:"Mon bilan 📊", texte:"Vos passages et vos nouveaux clients : aujourd'hui, sur 7 jours, 30 jours, 6 mois. Vous pouvez aussi afficher un bouton « 🌙 Fermer la journée » sur l'accueil."},
+    {ecran:R, cible:"carteDonnees", titre:"Mes données 💾", texte:"Votre liste de clients vous appartient : vous pouvez la télécharger à tout moment."},
+    {ecran:R, cible:"carteCompte", titre:"Mon compte 👤", texte:"Votre contrat, le téléphone du commerce, votre identifiant, votre mot de passe et votre e-mail."});
   e.forEach((x, i)=> x.titre = `${i + 1}. ${x.titre}`);
-  return [{titre:"Bienvenue 👋", texte:"En 1 minute, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
+  return [{titre:"Bienvenue 👋", texte:"En 2 minutes, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
     ...e,
     {titre:"C'est parti ! 🎉", texte:"Tapez le numéro de votre premier client. Vous pourrez revoir ce tutoriel dans ⚙️ Réglages, tout en bas."}];
 }
@@ -4530,8 +4548,9 @@ function montrerEtape(){
   $("tPasser").classList.toggle("cache", t.i === n - 1);
   $("tSuiv").textContent = t.i === n - 1 ? "Terminer" : "Suivant ›";
   const trou = document.querySelector("#tuto .tTrou"), voile = document.querySelector("#tuto .tVoile"), bulle = document.querySelector("#tuto .tBulle");
-  const cible = e.cible && (document.getElementById(e.cible) || document.querySelector(e.cible));
+  let cible = e.cible && (document.getElementById(e.cible) || document.querySelector(e.cible));
   if (cible){ const d = cible.tagName === "DETAILS" ? null : cible.closest("details"); if (d) d.open = true; }
+  if (cible && !cible.getClientRects().length) cible = null;   // élément caché (ex. badge du classement pas encore chargé) : bulle au centre
   trou.classList.toggle("vide", !cible); voile.classList.toggle("plein", !cible);
   t.cible = cible || null; t.lim = null;
   const placer = ()=>{
