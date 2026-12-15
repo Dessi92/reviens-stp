@@ -77,6 +77,18 @@
   .rappel .ok{background:var(--vertclair);color:var(--vert);border-radius:12px;padding:14px;font-weight:700;margin-top:14px}
   .rappel .err{background:#fdecea;color:var(--accent2);border-radius:12px;padding:12px;margin-top:12px}
   @media (max-width:520px){ header a[href="#rappel"]{display:none} }
+  .badgeRgpd{display:inline-block;margin-top:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 14px;font-size:15px;font-weight:700;color:#fff;text-decoration:none}
+  .rgpd{max-width:860px;margin:0 auto}
+  .rgpd .tete{display:flex;gap:14px;align-items:center;background:var(--vertclair);border:2px solid var(--vert);border-radius:18px;padding:16px 18px;margin-bottom:16px}
+  .rgpd .tete .ico{font-size:40px}
+  .rgpd .tete b{color:var(--vert);font-size:20px;display:block}
+  .rgpd ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .rgpd li{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:12px 14px;font-size:16px}
+  .rgpd li b{display:block;margin-bottom:2px}
+  .moi{max-width:760px;margin:0 auto;display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .moi .photo{width:120px;height:120px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;flex:none;object-fit:cover}
+  .moi .txt{flex:1;min-width:240px}
+  .moi .txt p{margin:6px 0;color:var(--doux)}
   .lienDemo{display:block;text-align:center;margin-top:14px;color:var(--doux);font-size:14px}
   footer{text-align:center;color:var(--doux);font-size:14px;padding:30px 20px 40px}
   @media (max-width:760px){
@@ -117,6 +129,7 @@
     <p>Le client donne son numéro de téléphone, vous appuyez sur un bouton : ses points sont comptés. Pas de carte en carton, pas d'application à installer pour le client.</p>
     <a class="btn" href="#rappel">📞 Être rappelé</a><a class="btn second" href="#prix">Voir l'offre</a>
     <div class="zone">🛠️ On vient l'installer chez vous : tablette, pied et réglages. À Paris et dans les Hauts-de-Seine.</div>
+    <a class="badgeRgpd" href="#rgpd">🔒 Respecte le RGPD : vos données sont protégées</a>
   </div>
   <div class="ecran" aria-hidden="true"><div class="in">
     <div class="barre">🥖 Votre commerce</div>
@@ -158,7 +171,7 @@
     <div class="c"><div class="ico">💌</div><h3>SMS à vos clients</h3><p>Une promo du week-end en un geste, une relance automatique pour les clients qui ne viennent plus, une demande d'avis Google après une visite. Vous voyez combien sont revenus.</p></div>
     <div class="c"><div class="ico">📶</div><h3>Même sans internet</h3><p>La connexion coupe ? Vous continuez : les points sont gardés sur la tablette et envoyés dès le retour du réseau.</p></div>
     <div class="c"><div class="ico">🎡</div><h3>Roue de la fortune</h3><p>En option : tous les X passages, un client fait tourner la roue. Vous choisissez les lots et leurs chances.</p></div>
-    <div class="c"><div class="ico">🔒</div><h3>Données protégées</h3><p>Vos clients sont à vous : personne d'autre ne les voit, ils ne sont jamais revendus. Accord SMS recueilli, connexion chiffrée.</p></div>
+    <div class="c"><div class="ico">🔒</div><h3>Conforme au RGPD</h3><p>Vos clients sont à vous : personne d'autre ne les voit, ils ne sont jamais revendus. Accord SMS recueilli, connexion chiffrée. <a href="#rgpd">Tout savoir</a></p></div>
     <div class="c"><div class="ico">📊</div><h3>Vos clients en un coup d'œil</h3><p>Liste de vos clients, points, passages, export Excel quand vous voulez.</p></div>
     <div class="c"><div class="ico">💬</div><h3>Un vrai support</h3><p>Une question ? Un bouton dans l'application, et une personne vous répond.</p></div>
   </div>
@@ -172,7 +185,36 @@
   </div>
 </div></section>
 
-<section class="bande" id="prix"><div class="bloc">
+<section id="rgpd"><div class="bloc">
+  <h2>Vos données et celles de vos clients : 100 % RGPD</h2>
+  <div class="rgpd">
+    <div class="tete"><span class="ico">🔒</span><span><b>Reviens STP respecte le RGPD</b>la loi européenne qui protège les données personnelles. Vous pouvez la proposer à vos clients les yeux fermés.</span></div>
+    <ul>
+      <li><b>📱 Le strict minimum</b>On garde le numéro de téléphone du client et ses points. Son prénom ou son nom, et son e-mail, seulement s'il veut les donner. Pas d'adresse, pas de date de naissance, pas de carte bancaire.</li>
+      <li><b>✅ SMS seulement avec son accord</b>Une case que le client coche lui-même, jamais cochée à l'avance. Chaque SMS permet de se désinscrire (STOP). Jamais le dimanche ni la nuit.</li>
+      <li><b>🙈 Personne d'autre ne voit vos clients</b>Chaque commerce voit seulement les siens. Même nous, nous ne voyons que des chiffres (nombre de clients, de passages), jamais les numéros.</li>
+      <li><b>🚫 Jamais revendus</b>Pas de publicité, pas de revente, pas de partage. Vos clients restent vos clients.</li>
+      <li><b>🗑️ Effacés automatiquement</b>Un client qui ne revient plus depuis 3 ans est effacé tout seul. Et vous pouvez supprimer un client à tout moment, à sa demande.</li>
+      <li><b>🛡️ Sécurisé et en Europe</b>Connexion chiffrée, données hébergées sur des serveurs en Europe, sauvegardées chaque nuit.</li>
+      <li><b>📄 Un contrat RGPD signé avec vous</b>Le contrat de sous-traitance prévu par la loi est fourni et signé avec votre abonnement, ainsi que le texte pour informer vos clients.</li>
+      <li><b>💾 Vos données vous appartiennent</b>Vous les téléchargez quand vous voulez. Si vous arrêtez, vous les récupérez, puis elles sont supprimées.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="bande" id="qui"><div class="bloc">
+  <h2>Qui suis-je ?</h2>
+  <div class="moi">
+    <div class="photo" id="photoMoi" aria-hidden="true">MG</div>
+    <div class="txt">
+      <b style="font-size:20px">Matthieu Gabarre, fondateur de Reviens STP</b>
+      <p><b>Fait par un commerçant, pour les commerçants.</b> Je suis moi-même charcutier-traiteur à Boulogne-Billancourt : je connais le rush du samedi midi, les habitués qu'on veut garder et le temps qui manque. J'ai créé Reviens STP pour qu'on garde nos clients face aux grandes enseignes.</p>
+      <p>C'est moi qui viens installer la tablette dans votre boutique, qui règle votre programme avec vous, et qui vous réponds quand vous avez une question.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="prix"><div class="bloc">
   <h2>L'offre</h2>
   <div class="prix">
     <div>Abonnement mensuel</div>
@@ -218,6 +260,7 @@
   <details><summary>Que deviennent mes données si j'arrête ?</summary><p>Vous les exportez en Excel, puis elles sont supprimées. Elles vous appartiennent.</p></details>
   <details><summary>Faut-il une connexion internet ?</summary><p>Le wifi de la boutique ou le partage de connexion d'un téléphone suffit. Et si la connexion coupe, l'application continue : les points sont envoyés dès le retour du réseau.</p></details>
   <details><summary>Mes clients âgés vont-ils s'y retrouver ?</summary><p>Oui : ils donnent seulement leur numéro, comme à l'oral. Pas de téléphone à sortir, pas de code à scanner.</p></details>
+  <details><summary>Est-ce conforme au RGPD ?</summary><p>Oui. On garde le numéro de téléphone et les points du client ; son prénom ou son nom seulement s'il le veut. Les SMS partent seulement avec son accord, personne d'autre que vous ne voit vos clients, et un client inactif depuis 3 ans est effacé automatiquement. <a href="#rgpd">Voir le détail</a>.</p></details>
   <details><summary>Les SMS, c'est légal ?</summary><p>Oui : seuls les clients qui ont donné leur accord les reçoivent, jamais le dimanche ni la nuit, et chaque SMS permet de se désinscrire (STOP).</p></details>
   <details><summary>Qui installe la tablette ?</summary><p>Nous, dans votre boutique : on la pose, on règle votre programme avec vous et on montre à votre équipe comment faire. Comptez une demi-heure.</p></details>
 </div></section>
