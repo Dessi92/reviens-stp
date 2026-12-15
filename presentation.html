@@ -89,6 +89,10 @@
   .moi .photo{width:120px;height:120px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;flex:none;object-fit:cover}
   .moi .txt{flex:1;min-width:240px}
   .moi .txt p{margin:6px 0;color:var(--doux)}
+  .etapesOffre{text-align:left;margin-top:14px;display:grid;gap:10px}
+  .etapesOffre>div{display:flex;gap:10px;align-items:flex-start}
+  .etapesOffre .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;font-size:15px;margin-top:1px}
+  .annuel{margin-top:14px;background:var(--orclair);border:1px dashed var(--or);border-radius:12px;padding:10px 12px}
   .lienDemo{display:block;text-align:center;margin-top:14px;color:var(--doux);font-size:14px}
   footer{text-align:center;color:var(--doux);font-size:14px;padding:30px 20px 40px}
   @media (max-width:760px){
@@ -217,13 +221,16 @@
 <section id="prix"><div class="bloc">
   <h2>L'offre</h2>
   <div class="prix">
-    <div>Abonnement mensuel</div>
+    <div>Abonnement sur 1 an</div>
     <div class="gros">49 € / mois</div>
     <div style="font-weight:700;margin-top:4px">tablette, pied et installation compris</div>
     <div style="margin-top:10px;background:var(--vertclair);color:var(--vert);border-radius:12px;padding:10px 12px;font-weight:700">🎁 Mise en service offerte : 0 € à l'installation. Vous n'avez rien à avancer.</div>
-    <div style="margin-top:8px"><b>1.</b> <b>30 jours d'essai gratuit</b> : vous arrêtez quand vous voulez, on reprend la tablette, vous ne payez rien.</div>
-    <div style="margin-top:4px"><b>2.</b> Ensuite, <b>abonnement sur 1 an</b> : 49 € par mois pendant 12 mois (588 € sur l'année), prix bloqué.</div>
-    <div style="margin-top:4px"><b>3.</b> Au bout des 12 mois, <b>la tablette est à vous</b>.</div>
+    <div class="etapesOffre">
+      <div><span class="n">1</span><span><b>Premier mois offert : 30 jours d'essai gratuit.</b> Vous essayez en vrai. Ça ne vous plaît pas ? Vous arrêtez, on reprend la tablette, vous ne payez rien.</span></div>
+      <div><span class="n">2</span><span><b>Ensuite, 49 € par mois pendant 12 mois</b> (588 € sur l'année), prix bloqué.</span></div>
+      <div><span class="n">3</span><span><b>Au bout des 12 mois, le matériel est à vous</b> : la tablette, son pied, le chargeur et la protection d'écran. L'application continue ensuite au même prix.</span></div>
+    </div>
+    <div class="annuel">💶 <b>Vous préférez payer l'année d'un coup ?</b><br><b>539 € au lieu de 588 €</b> : un mois offert en plus.</div>
     <div style="color:var(--doux);margin-top:6px">TVA non applicable</div>
     <div style="color:var(--doux);margin-top:4px">📱 SMS à vos clients en option : environ 8 centimes le SMS, sans abonnement, porte-monnaie rechargeable dès 10 €</div>
     <div style="font-weight:700;margin-top:6px">🏆 Jusqu'à 550 SMS offerts : 20 SMS à l'ouverture, puis à chaque rang du classement</div>
