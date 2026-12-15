@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="113">
+<meta name="app-version" content="114">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -3329,7 +3329,21 @@ function chargerScript(src){
 }
 
 // ---------- Connexion ----------
+// Page d'accueil (15/12/2026) : un nouveau visiteur qui tape reviens-stp.fr (aucun paramètre, pas l'appli installée,
+// jamais connecté sur cet appareil) arrive sur la présentation (presentation.html) au lieu de l'écran de connexion.
+// Les tablettes connectées ne passent jamais ici ; « Se connecter » de la présentation ouvre index.html?connexion.
+const CLE_APPAREIL_CONNU = "reviens_appareil_connu";
+function doitPresenter(o){
+  return !o.demo && !o.search && !o.standalone && !o.connu;
+}
+function appareilConnu(){ try{ return !!localStorage.getItem(CLE_APPAREIL_CONNU) || Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); }catch(e){ return true; } }
+function marquerAppareilConnu(){ try{ localStorage.setItem(CLE_APPAREIL_CONNU, "1"); }catch(e){} }
 function afficherConnexion(){
+  if (doitPresenter({demo:DEMO, search:location.search.replace(/^\?$/, ""), connu:appareilConnu(),
+      standalone:!!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true})){
+    location.replace("presentation.html"); return;
+  }
+  marquerAppareilConnu();
   $("app").classList.add("cache");
   $("ecranConnexion").classList.remove("cache");
   marqueConnexion();
@@ -3447,6 +3461,7 @@ $("bAppareilIci").onclick = ()=> occupe($("bAppareilIci"), async ()=>{ if (await
 $("bAppareilQuitter").onclick = ()=>{ $("appareilFond").classList.add("cache"); clearInterval(minuteurAppareil); $("bDeconnexion").click(); };
 
 async function entrer(){
+  if (!DEMO) marquerAppareilConnu();
   $("ecranConnexion").classList.add("cache");
   $("app").classList.remove("cache");
   appliquerTheme(SESSION.commerce.theme);

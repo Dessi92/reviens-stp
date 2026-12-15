@@ -63,6 +63,21 @@
   .faq details{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:14px 18px;margin:0 auto 10px;max-width:760px}
   .faq summary{font-weight:700;cursor:pointer}
   .faq p{color:var(--doux);margin:10px 0 0}
+  header a.cx{background:transparent;border:2px solid rgba(255,255,255,.7);margin-left:8px}
+  .zone{margin-top:14px;font-size:15px;opacity:.92}
+  .preuves{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:860px;margin:0 auto}
+  .preuves .c{text-align:center}
+  .preuves .chiffre{font-size:34px;font-weight:800;color:var(--accent);line-height:1.1}
+  .rappel{max-width:520px;margin:0 auto;background:var(--carte);border:2px solid var(--accent);border-radius:22px;padding:24px 22px}
+  .rappel label{display:block;font-weight:700;margin:12px 0 4px}
+  .rappel input,.rappel select{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:12px 14px;border:1px solid var(--bord);border-radius:12px;background:#fff}
+  .rappel button{width:100%;margin-top:18px;border:0;cursor:pointer;background:var(--accent);color:#fff;font:inherit;font-size:19px;font-weight:700;padding:16px;border-radius:14px}
+  .rappel button:disabled{opacity:.6;cursor:wait}
+  .rappel .note{color:var(--doux);font-size:14px;margin-top:10px}
+  .rappel .ok{background:var(--vertclair);color:var(--vert);border-radius:12px;padding:14px;font-weight:700;margin-top:14px}
+  .rappel .err{background:#fdecea;color:var(--accent2);border-radius:12px;padding:12px;margin-top:12px}
+  @media (max-width:520px){ header a[href="#rappel"]{display:none} }
+  .lienDemo{display:block;text-align:center;margin-top:14px;color:var(--doux);font-size:14px}
   footer{text-align:center;color:var(--doux);font-size:14px;padding:30px 20px 40px}
   @media (max-width:760px){
     .hero{padding:26px 0 40px}
@@ -88,7 +103,7 @@
 <header><div class="bloc">
   <img src="icone.svg" alt="">
   <b>Reviens STP</b>
-  <a href="index.html?demo">Essayer la démo</a>
+  <a href="#rappel">Être rappelé</a><a class="cx" href="index.html?connexion">Se connecter</a>
 </div></header>
 
 <div class="invite" id="invite" hidden><div class="bloc">
@@ -100,8 +115,8 @@
   <div>
     <h1>La carte de fidélité qui fait revenir vos clients.</h1>
     <p>Le client donne son numéro de téléphone, vous appuyez sur un bouton : ses points sont comptés. Pas de carte en carton, pas d'application à installer pour le client.</p>
-    <a class="btn" href="index.html?demo">▶ Essayer la démo</a><a class="btn second" href="#prix">Voir l'offre</a>
-    <div class="petit">Démo avec des clients fictifs, sans inscription.</div>
+    <a class="btn" href="#rappel">📞 Être rappelé</a><a class="btn second" href="#prix">Voir l'offre</a>
+    <div class="zone">🛠️ On vient l'installer chez vous : tablette, pied et réglages. À Paris et dans les Hauts-de-Seine.</div>
   </div>
   <div class="ecran" aria-hidden="true"><div class="in">
     <div class="barre">🥖 Votre commerce</div>
@@ -114,6 +129,15 @@
     </div>
   </div></div>
 </div></div>
+
+<section class="bande"><div class="bloc">
+  <h2>Ça marche déjà chez des commerçants</h2>
+  <div class="preuves">
+    <div class="c"><div class="chiffre">150 clients</div><p>inscrits en 3 semaines dans une boucherie de Boulogne-Billancourt.</p></div>
+    <div class="c"><div class="chiffre">+ de 200</div><p>clients fidèles dans une charcuterie-traiteur, qui reviennent chercher leurs points.</p></div>
+    <div class="c"><div class="chiffre">5 secondes</div><p>par client en caisse : le numéro, un appui, c'est fini.</p></div>
+  </div>
+</div></section>
 
 <section><div class="bloc">
   <h2>Simple comme bonjour</h2>
@@ -129,9 +153,10 @@
   <h2>Pensée pour les commerces de quartier</h2>
   <p class="intro">Charcuterie, boulangerie, fleuriste, coiffeur, pizzeria…</p>
   <div class="atouts">
-    <div class="c"><div class="ico">📱</div><h3>Rien à installer</h3><p>Ça marche sur la tablette, le téléphone ou l'ordinateur que vous avez déjà. Le client n'a rien à télécharger.</p></div>
+    <div class="c"><div class="ico">🛠️</div><h3>Tout est installé pour vous</h3><p>On vient avec la tablette et son pied, on règle tout avec vous. Le client n'a rien à télécharger.</p></div>
     <div class="c"><div class="ico">🎨</div><h3>À vos couleurs</h3><p>Des thèmes prêts à l'emploi, ou un thème sur mesure avec votre logo et vos couleurs.</p></div>
-    <div class="c"><div class="ico">💌</div><h3>SMS à vos clients</h3><p>Une promo du week-end en un geste, ou une relance automatique pour les clients qui ne viennent plus. Vous voyez combien sont revenus.</p></div>
+    <div class="c"><div class="ico">💌</div><h3>SMS à vos clients</h3><p>Une promo du week-end en un geste, une relance automatique pour les clients qui ne viennent plus, une demande d'avis Google après une visite. Vous voyez combien sont revenus.</p></div>
+    <div class="c"><div class="ico">📶</div><h3>Même sans internet</h3><p>La connexion coupe ? Vous continuez : les points sont gardés sur la tablette et envoyés dès le retour du réseau.</p></div>
     <div class="c"><div class="ico">🎡</div><h3>Roue de la fortune</h3><p>En option : tous les X passages, un client fait tourner la roue. Vous choisissez les lots et leurs chances.</p></div>
     <div class="c"><div class="ico">🔒</div><h3>Données protégées</h3><p>Vos clients sont à vous : personne d'autre ne les voit, ils ne sont jamais revendus. Accord SMS recueilli, connexion chiffrée.</p></div>
     <div class="c"><div class="ico">📊</div><h3>Vos clients en un coup d'œil</h3><p>Liste de vos clients, points, passages, export Excel quand vous voulez.</p></div>
@@ -153,18 +178,37 @@
     <div>Abonnement mensuel</div>
     <div class="gros">49 € / mois</div>
     <div style="font-weight:700;margin-top:4px">tablette, pied et installation compris</div>
-    <div style="color:var(--doux);margin-top:4px"><b>7 jours d'essai gratuit</b> · application sans engagement · TVA non applicable</div>
+    <div style="color:var(--doux);margin-top:4px"><b>30 jours d'essai gratuit</b> · application sans engagement · TVA non applicable</div>
     <div style="color:var(--doux);margin-top:4px">📱 SMS à vos clients en option : environ 8 centimes le SMS, sans abonnement, porte-monnaie rechargeable dès 10 €</div>
     <div style="font-weight:700;margin-top:6px">🏆 Jusqu'à 550 SMS offerts : 20 SMS à l'ouverture, puis à chaque rang du classement</div>
     <div class="parr">🤝 <b>Parrainage</b> : présentez Reviens STP à un autre commerçant. Il reçoit <b>125 SMS offerts en plus</b> pour sa première promo. Et vous, plus vous en présentez, plus vous gagnez : 1er commerce <b>125 SMS offerts</b>, 2e <b>250 SMS offerts</b>, 3e 🏆 <b>1 mois offert</b>. Puis ça recommence.</div>
     <ul>
       <li>Clients et passages illimités</li>
       <li>Thèmes, réglages du programme, export Excel</li>
-      <li>Mise en route avec vous, en boutique ou à distance</li>
+      <li>Installation en boutique, avec vous</li>
       <li>Mises à jour et support inclus</li>
     </ul>
-    <a class="btn" href="index.html?demo">▶ Essayer la démo</a>
+    <a class="btn" href="#rappel">📞 Être rappelé</a>
   </div>
+</div></section>
+
+<section id="rappel"><div class="bloc">
+  <h2>On vous rappelle</h2>
+  <p class="intro">Laissez votre numéro : on vous rappelle pour répondre à vos questions et vous montrer l'application en vrai, sans engagement.</p>
+  <form class="rappel" id="fRappel" novalidate>
+    <label for="rPrenom">Votre prénom</label>
+    <input id="rPrenom" autocomplete="given-name" maxlength="60" required>
+    <label for="rCommerce">Votre commerce</label>
+    <input id="rCommerce" autocomplete="organization" maxlength="100" placeholder="ex. Boucherie du Marché" required>
+    <label for="rTel">Votre téléphone</label>
+    <input id="rTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="06 12 34 56 78" required>
+    <label for="rMoment">Le meilleur moment pour vous appeler</label>
+    <select id="rMoment"><option value="">Peu importe</option><option>le matin</option><option>en début d'après-midi</option><option>en fin de journée</option></select>
+    <button type="submit" id="bRappel">📞 Être rappelé</button>
+    <div id="rMsg" role="status"></div>
+    <div class="note">Votre numéro sert uniquement à vous rappeler. Il n'est jamais transmis à personne.</div>
+  </form>
+  <a class="lienDemo" href="index.html?demo">Vous avez un code démo ? Ouvrir la démo</a>
 </div></section>
 
 <section class="faq"><div class="bloc">
@@ -172,11 +216,42 @@
   <details><summary>Mes clients doivent-ils installer quelque chose ?</summary><p>Non. Ils donnent seulement leur numéro de téléphone en caisse.</p></details>
   <details><summary>Et si je me trompe de bouton ?</summary><p>Un lien « Annuler ces points » corrige l'erreur, et un double appui accidentel est bloqué automatiquement.</p></details>
   <details><summary>Que deviennent mes données si j'arrête ?</summary><p>Vous les exportez en Excel, puis elles sont supprimées. Elles vous appartiennent.</p></details>
-  <details><summary>Faut-il une connexion internet ?</summary><p>Oui, le wifi de la boutique ou le partage de connexion d'un téléphone suffit.</p></details>
+  <details><summary>Faut-il une connexion internet ?</summary><p>Le wifi de la boutique ou le partage de connexion d'un téléphone suffit. Et si la connexion coupe, l'application continue : les points sont envoyés dès le retour du réseau.</p></details>
+  <details><summary>Mes clients âgés vont-ils s'y retrouver ?</summary><p>Oui : ils donnent seulement leur numéro, comme à l'oral. Pas de téléphone à sortir, pas de code à scanner.</p></details>
+  <details><summary>Les SMS, c'est légal ?</summary><p>Oui : seuls les clients qui ont donné leur accord les reçoivent, jamais le dimanche ni la nuit, et chaque SMS permet de se désinscrire (STOP).</p></details>
+  <details><summary>Qui installe la tablette ?</summary><p>Nous, dans votre boutique : on la pose, on règle votre programme avec vous et on montre à votre équipe comment faire. Comptez une demi-heure.</p></details>
 </div></section>
 
-<footer>Reviens STP · la carte de fidélité des commerces de quartier</footer>
+<footer>Reviens STP · la carte de fidélité des commerces de quartier · <a href="index.html?connexion">Se connecter à mon compte</a></footer>
+<script src="config.js"></script>
 <script>
+// Formulaire « Être rappelé » (15/12/2026) : fonction publique demande_rappel de la base → Prospection du gérant + notification.
+// ?demo (tests) : rien n'est envoyé, la réponse est simulée.
+(function(){
+  var f = document.getElementById("fRappel"), msg = document.getElementById("rMsg"), b = document.getElementById("bRappel");
+  function dire(t, ok){ msg.className = ok ? "ok" : "err"; msg.textContent = t; }
+  function telOk(t){ t = t.replace(/[^0-9+]/g, "").replace(/^\+33/, "0").replace(/^0033/, "0"); return /^0[1-9][0-9]{8}$/.test(t) ? t : ""; }
+  window.telRappelOk = telOk;
+  f.addEventListener("submit", function(e){
+    e.preventDefault();
+    var prenom = document.getElementById("rPrenom").value.trim(), commerce = document.getElementById("rCommerce").value.trim(),
+        tel = telOk(document.getElementById("rTel").value), moment = document.getElementById("rMoment").value;
+    if (!prenom) return dire("Indiquez votre prénom.");
+    if (commerce.length < 2) return dire("Indiquez le nom de votre commerce.");
+    if (!tel) return dire("Ce numéro ne semble pas correct (10 chiffres, ex. 06 12 34 56 78).");
+    var C = window.CONFIG || {}, demo = new URLSearchParams(location.search).has("demo") || !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
+    b.disabled = true; msg.className = ""; msg.textContent = "Envoi…";
+    var fini = function(){ f.reset(); dire("✅ Merci " + prenom + " ! C'est noté : on vous rappelle très vite."); window.RAPPEL_ENVOYE = {prenom:prenom, commerce:commerce, tel:tel, moment:moment}; };
+    if (demo){ setTimeout(function(){ b.disabled = false; fini(); }, 300); return; }
+    fetch(C.SUPABASE_URL + "/rest/v1/rpc/demande_rappel", {method:"POST",
+      headers:{"Content-Type":"application/json", apikey:C.SUPABASE_ANON_KEY, Authorization:"Bearer " + C.SUPABASE_ANON_KEY},
+      body:JSON.stringify({p_prenom:prenom, p_commerce:commerce, p_tel:tel, p_moment:moment || null})})
+    .then(function(r){ return r.ok ? null : r.json().then(function(j){ throw new Error(j && j.message || "Erreur"); }); })
+    .then(fini)
+    .catch(function(err){ dire((err && err.message && !/fetch/i.test(err.message)) ? err.message : "L'envoi n'a pas marché (connexion internet ?). Réessayez dans un instant."); })
+    .then(function(){ b.disabled = false; });
+  });
+})();
 // Lien d'invitation : presentation.html?parrain=3F9A2C. Le code est gardé sur l'appareil et rempli à l'inscription.
 (function(){
   var c = (new URLSearchParams(location.search).get("parrain") || "").trim().toUpperCase();
