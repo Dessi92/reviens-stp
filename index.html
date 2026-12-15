@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="118">
+<meta name="app-version" content="119">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -72,6 +72,13 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .bonusSmsTxt{display:block;font-weight:800;font-size:17px;color:#8a5a00;margin-bottom:2px}
   .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:700;cursor:pointer;margin-top:10px}
   .btn.principal{background:var(--accent);color:#fff}
+  .choixPaie{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0}
+  .offrePaie{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:16px 8px 12px;border:2px solid var(--bord,#ddd);border-radius:14px;background:#fff;color:inherit;text-decoration:none;text-align:center}
+  .offrePaie:hover{border-color:var(--accent)}
+  .offrePaie b{font-size:16px}
+  .offrePaie .p{font-size:28px;font-weight:800;color:var(--accent);line-height:1.1}
+  .offrePaie.conseil{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  .offrePaie .badgeP{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:12px;font-weight:700;padding:2px 10px;border-radius:20px;white-space:nowrap}
   .btn.vert{background:var(--vert);color:#fff}
   .btn.gris{background:var(--gris);color:var(--texte)}
   .btn.rouge{background:#b3261e;color:#fff}
@@ -5142,6 +5149,7 @@ const C_ACCESSOIRES = ["Tablette", "Pied de comptoir", "Câble de charge", "Bloc
 // Paiement Stripe, mode production depuis le 18/11/2026 (liens publics par nature, aucune clé secrète).
 const STRIPE = {
   paiement: "https://buy.stripe.com/bJedR96Ig4wY9q160r8AE00",   // Abonnement Reviens STP 49 €/mois
+  paiementAnnuel: "",   // 15/12/2026 : lien Stripe « 539 €/an, 30 jours d'essai » à coller ici quand Dessi l'a créé ; vide = seulement « au mois »
   portail:  "https://billing.stripe.com/p/login/bJedR96Ig4wY9q160r8AE00",
   codePartenaire: "PARTENAIRE",                                      // −14 € pendant 12 mois (contrats à 35 €)
 };
@@ -5149,12 +5157,23 @@ const STRIPE = {
 const cJourSeul = iso => { const d = new Date(iso); d.setHours(0, 0, 0, 0); return d; };
 const cPlus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const cFinEssai = c => cPlus(cJourSeul(c.signe_le), 29);
-function lienPaiement(c){
-  const u = new URL(STRIPE.paiement);
+function lienPaiement(c, formule = "mois"){
+  const u = new URL(formule === "annee" && STRIPE.paiementAnnuel ? STRIPE.paiementAnnuel : STRIPE.paiement);
   if (/^tablette-35-/.test(c.modele)) u.searchParams.set("prefilled_promo_code", STRIPE.codePartenaire);
   u.searchParams.set("client_reference_id", SESSION.commerce.id);
   if (!sansEmail(SESSION.email)) u.searchParams.set("prefilled_email", SESSION.email);
   return u.href;
+}
+// 15/12/2026 : choix « au mois / à l'année » en un clic, comme un abonnement Netflix (contrats 49 € v6 et suivants).
+// Contrat partenaire 35 € ou lien annuel pas encore créé : seulement le bouton habituel.
+const annuelPossible = c => !!STRIPE.paiementAnnuel && !/^tablette-35-/.test(c.modele || "");
+function choixPaiement(c){
+  if (!annuelPossible(c)) return btnLien(lienPaiement(c), "principal", "💳 Enregistrer ma carte ou mon IBAN");
+  const carte = (f, cls, badge, titre, prix, unite, note) => `<a class="offrePaie${cls}" data-formule="${f}" href="${echapper(lienPaiement(c, f))}" target="_blank" rel="noopener">${badge}<b>${titre}</b><span class="p">${prix}</span><span>${unite}</span><span class="note" style="margin:2px 0 0">${note}</span></a>`;
+  return `<p style="margin:12px 0 4px;font-weight:700">Comment voulez-vous payer ? Touchez votre choix :</p><div class="choixPaie">`
+    + carte("mois", "", "", "Au mois", "49 €", "par mois", "prélevé chaque mois")
+    + carte("annee", " conseil", `<span class="badgeP">🎁 1 mois offert</span>`, "À l'année", "539 €", "par an", "au lieu de 588 €")
+    + `</div>`;
 }
 const btnLien = (href, cls, texte) => `<a class="btn ${cls}" style="text-align:center;text-decoration:none" href="${echapper(href)}" target="_blank" rel="noopener">${texte}</a>`;
 function blocAbonnement(c){
@@ -5167,11 +5186,11 @@ function blocAbonnement(c){
     h += `<p style="margin:12px 0 0">🎁 <b>30 jours offerts</b> jusqu'au <b>${cJour(fin)}</b> inclus. Sans arrêt d'ici là, l'abonnement démarre le ${cJour(cPlus(fin, 1))} : ${prix}.</p>`;
     h += c.carte_le
       ? `<p class="note">✅ Moyen de paiement enregistré le ${cJour(new Date(c.carte_le))}. Rien n'est prélevé avant le ${cJour(cPlus(fin, 1))}.</p>`
-      : btnLien(lienPaiement(c), "principal", "💳 Enregistrer ma carte ou mon IBAN") + `<p class="note">Dernière étape, sur la page sécurisée de Stripe : rien n'est prélevé avant le ${cJour(cPlus(fin, 1))}. Reviens STP ne voit jamais vos numéros.</p>`;
+      : choixPaiement(c) + `<p class="note">Dernière étape, sur la page sécurisée de Stripe : rien n'est prélevé avant le ${cJour(cPlus(fin, 1))}. Reviens STP ne voit jamais vos numéros.</p>`;
     h += portail + `<button class="btn gris" id="bArretEssai" style="color:#b3261e">🛑 J'arrête pendant l'essai</button>
       <p class="note">Possible jusqu'au ${cJour(fin)} inclus, sans frais : l'abonnement est annulé et la tablette reprise.</p>`;
   } else {
-    h += c.carte_le ? "" : btnLien(lienPaiement(c), "principal", "💳 Enregistrer ma carte ou mon IBAN");
+    h += c.carte_le ? "" : choixPaiement(c);
     h += portail;
   }
   return h;
@@ -5232,9 +5251,9 @@ async function afficherActivation(a, retour, ouvrir = true){
     const signe = a.etape === "carte";
     h = `<p style="margin-bottom:4px">Deux étapes, et c'est parti :</p>`
       + etape("1.", signe, "<b>Lire et signer mon contrat</b>, avec le doigt.")
-      + etape("2.", false, "<b>Enregistrer ma carte ou mon IBAN</b> sur la page sécurisée de Stripe. <b>Rien n'est prélevé pendant 30 jours</b>, et vous pouvez arrêter en un clic pendant cette période.");
+      + etape("2.", false, "<b>Choisir au mois ou à l'année, puis enregistrer ma carte ou mon IBAN</b> sur la page sécurisée de Stripe. <b>Rien n'est prélevé pendant 30 jours</b>, et vous pouvez arrêter en un clic pendant cette période.");
     act = !signe ? `<button class="btn principal" id="bAccesSigner">✍️ Lire et signer mon contrat</button>`
-      : (c ? btnLien(lienPaiement(c), "principal", "💳 Enregistrer ma carte ou mon IBAN") : "") + verifier;
+      : (c ? choixPaiement(c) : "") + verifier;
     if (retour && signe) h += `<p class="msg err">Stripe n'a pas encore confirmé votre moyen de paiement. Si vous venez de le saisir, attendez quelques secondes puis touchez « vérifier ».</p>`;
   } else if (a.etape === "arret"){
     emo = "🛑"; titre = "Période offerte terminée";
