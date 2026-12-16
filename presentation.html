@@ -77,7 +77,9 @@
   .rappel .ok{background:var(--vertclair);color:var(--vert);border-radius:12px;padding:14px;font-weight:700;margin-top:14px}
   .rappel .err{background:#fdecea;color:var(--accent2);border-radius:12px;padding:12px;margin-top:12px}
   @media (max-width:520px){ header a[href="#rappel"]{display:none} }
-  .badgeRgpd{display:inline-block;margin-top:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 14px;font-size:15px;font-weight:700;color:#fff;text-decoration:none}
+  .direct{display:inline-block;font-size:13px;font-weight:700;color:#1a7f37;margin-bottom:4px}
+  .direct i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2ea043;margin-right:5px;vertical-align:1px;animation:pouls 1.6s infinite}
+  @keyframes pouls{0%{box-shadow:0 0 0 0 rgba(46,160,67,.6)}70%{box-shadow:0 0 0 8px rgba(46,160,67,0)}100%{box-shadow:0 0 0 0 rgba(46,160,67,0)}}
   .rgpd{max-width:860px;margin:0 auto}
   .rgpd .tete{display:flex;gap:14px;align-items:center;background:var(--vertclair);border:2px solid var(--vert);border-radius:18px;padding:16px 18px;margin-bottom:16px}
   .rgpd .tete .ico{font-size:40px}
@@ -133,7 +135,6 @@
     <p>Le client donne son numéro de téléphone, vous appuyez sur un bouton : ses points sont comptés. Pas de carte en carton, pas d'application à installer pour le client.</p>
     <a class="btn" href="#rappel">📞 Être rappelé</a><a class="btn second" href="#prix">Voir l'offre</a>
     <div class="zone">🛠️ On vient l'installer chez vous : tablette, pied et réglages. À Paris et dans les Hauts-de-Seine.</div>
-    <a class="badgeRgpd" href="#rgpd">🔒 Respecte le RGPD : vos données sont protégées</a>
   </div>
   <div class="ecran" aria-hidden="true"><div class="in">
     <div class="barre">🥖 Votre commerce</div>
@@ -150,7 +151,7 @@
 <section class="bande"><div class="bloc">
   <h2>Ça marche déjà chez des commerçants</h2>
   <div class="preuves">
-    <div class="c"><div class="chiffre">150 clients</div><p>inscrits en 3 semaines dans une boucherie de Boulogne-Billancourt.</p></div>
+    <div class="c" id="compteur"><span class="direct" id="cDirect" hidden><i></i>en direct</span><div class="chiffre"><span id="nbClients">+ de 500</span> clients</div><p>inscrits chez nos commerçants. Dont 150 en 3 semaines dans une boucherie de Boulogne-Billancourt.</p></div>
     <div class="c"><div class="chiffre">+ de 200</div><p>clients fidèles dans une charcuterie-traiteur, qui reviennent chercher leurs points.</p></div>
     <div class="c"><div class="chiffre">5 secondes</div><p>par client en caisse : le numéro, un appui, c'est fini.</p></div>
   </div>
@@ -305,6 +306,30 @@
     .catch(function(err){ dire((err && err.message && !/fetch/i.test(err.message)) ? err.message : "L'envoi n'a pas marché (connexion internet ?). Réessayez dans un instant."); })
     .then(function(){ b.disabled = false; });
   });
+})();
+// Compteur en direct (16/12/2026) : nombre TOTAL de clients (fonction publique nombre_clients_total, rien d'autre).
+// Relu toutes les 30 s quand la page est visible ; en cas de panne, le texte fixe « + de 500 » reste.
+(function(){
+  var el = document.getElementById("nbClients"), vu = 0, anim;
+  function ecrire(n){ el.textContent = Math.round(n).toLocaleString("fr-FR"); }
+  window.majCompteur = function(n){
+    n = Number(n); if (!(n > 0)) return;
+    document.getElementById("cDirect").hidden = false;
+    if (n === vu) return;
+    var de = vu || Math.floor(n * 0.85), t0 = Date.now(); vu = n; clearTimeout(anim);
+    if (document.hidden) return ecrire(n);   // page cachée : pas d'animation, le bon chiffre tout de suite
+    (function pas(){ var k = Math.min(1, (Date.now() - t0) / 1200); ecrire(de + (n - de) * (1 - Math.pow(1 - k, 3))); if (k < 1) anim = setTimeout(pas, 30); })();
+  };
+  var C = window.CONFIG || {}, demo = new URLSearchParams(location.search).has("demo") || !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
+  if (demo) return;
+  function lire(){
+    if (document.hidden) return;
+    fetch(C.SUPABASE_URL + "/rest/v1/rpc/nombre_clients_total", {method:"POST",
+      headers:{"Content-Type":"application/json", apikey:C.SUPABASE_ANON_KEY, Authorization:"Bearer " + C.SUPABASE_ANON_KEY}, body:"{}"})
+    .then(function(r){ return r.ok ? r.json() : null; }).then(window.majCompteur).catch(function(){});
+  }
+  lire(); setInterval(lire, 30000);
+  document.addEventListener("visibilitychange", lire);
 })();
 // Lien d'invitation : presentation.html?parrain=3F9A2C. Le code est gardé sur l'appareil et rempli à l'inscription.
 (function(){
