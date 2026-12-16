@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="124">
+<meta name="app-version" content="125">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -563,6 +563,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .rangPuce .rangBarre i{display:block;height:100%;background:var(--rc,#b08d57)}
   #rangFond{z-index:50}
   .clocheItem{display:block;width:100%;text-align:left;background:var(--fond,#f6f1e9);border:2px solid #e8dcc8;border-radius:14px;padding:12px 14px;margin:0 0 8px;font-size:16px;font-weight:700;cursor:pointer;color:inherit}
+  #msgGTexte{white-space:pre-wrap;font-size:18px;line-height:1.45;text-align:left;margin:8px 0 4px}
   #rangFond .boite{text-align:center;border:4px solid var(--rc,#b08d57)}
   #rangEmo{font-size:72px;line-height:1.1}
   #rangTitre{color:var(--rc,#b08d57);margin:6px 0}
@@ -797,6 +798,14 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note" style="margin-top:0">Rien que pour vous : vos clients ne voient pas ces messages.</p>
     <div id="clocheListe"></div>
     <button class="btn gris" id="bClocheFermer" style="width:100%;margin-top:6px">Fermer</button>
+  </div>
+</div>
+<div id="msgGFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="msgGTitre">
+  <div class="boite">
+    <h2 id="msgGTitre">✉️ Message de Reviens STP</h2>
+    <p class="note" id="msgGDate" style="margin-top:0"></p>
+    <div id="msgGTexte"></div>
+    <button class="btn principal" id="bMsgGOk" style="width:100%;margin-top:10px">OK, j'ai lu</button>
   </div>
 </div>
 <div id="rangFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="rangTitre">
@@ -1528,6 +1537,17 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note" style="margin-top:-6px">Tous les contrats et leurs rectificatifs, rangés par commerce. Un contrat signé ne se modifie jamais : pour corriger une information, préparez un rectificatif, que le commerçant signe dans son application.</p>
     <div id="gContrats"><p class="note">Chargement…</p></div>
   </div>
+  <div class="carte" id="gEcrire">
+    <h2>✉️ Écrire aux commerces</h2>
+    <p class="note" style="margin-top:-6px">Le commerçant le reçoit sous la cloche 🔔 de sa tablette (en une minute environ), jamais devant ses clients.</p>
+    <label for="gMsgDest">À qui ?</label>
+    <select id="gMsgDest" class="champ"><option value="">📣 Tous les commerces</option></select>
+    <label for="gMsgTexte">Message</label>
+    <textarea id="gMsgTexte" maxlength="2000" placeholder="ex. Bonjour ! Pensez à activer les avis Google : bouton SMS → ⭐ Avis Google."></textarea>
+    <button class="btn principal" id="bGMsgEnvoyer">✉️ Envoyer</button>
+    <div id="msgGEnvoi"></div>
+    <details class="sous"><summary>Messages envoyés <span id="gMsgNb"></span></summary><div class="sousCorps" id="gMsgListe"></div></details>
+  </div>
   <div class="carte">
     <h2>🔔 Messages du support <span id="gNonLus"></span></h2>
     <div id="gSupport"></div>
@@ -1932,6 +1952,13 @@ function apiSupabase(sb){
     async adminSupLu(id){ v(await sb.rpc("support_marquer_lu", {p_id:id})); },
     async adminSupRepondre(id, texte){ v(await sb.rpc("support_repondre", {p_id:id, p_texte:texte})); },
     async adminSupToutSupprimer(){ return v(await sb.rpc("admin_support_tout_supprimer")); },
+    // Messages du gérant aux commerces (16/12/2026)
+    async msgGerantNonVus(){ return v(await sb.from("messages_gerant").select("id,texte,cree_le").is("vu_le", null).order("cree_le")); },
+    async msgGerantTous(){ return v(await sb.from("messages_gerant").select("id,texte,cree_le,vu_le").order("cree_le", {ascending:false}).limit(50)); },
+    async msgGerantVu(id){ v(await sb.rpc("message_gerant_vu", {p_id:id})); },
+    async adminMsgEnvoyer(commerce, texte){ return v(await sb.rpc("admin_message_envoyer", {p_commerce:commerce || null, p_texte:texte})); },
+    async adminMsgListe(){ return v(await sb.rpc("admin_messages_liste")); },
+    async adminMsgSupprimer(id){ v(await sb.rpc("admin_message_supprimer", {p_id:id})); },
     async prospects(){ return v(await sb.from("prospects").select("*").order("modifie_le", {ascending:false}).limit(1000)) || []; },
     async prospectAjouter(champs){ return v(await sb.from("prospects").insert(champs).select().single()); },
     async prospectMaj(id, champs){ return v(await sb.from("prospects").update(champs).eq("id", id).select().single()); },
@@ -2482,6 +2509,16 @@ function apiDemo(){
     async adminSupNonLus(){ return (D.support || []).filter(m=>!m.lu).length; },
     async adminSupLu(id){ const m = (D.support||[]).find(m=>m.id===id); if (m){ m.lu = true; sauver(); } },
     async adminSupToutSupprimer(){ const n = (D.support || []).length; D.support = []; sauver(); return n; },
+    async msgGerantNonVus(){ return copie((D.msgGerant || []).filter(m=>!m.vu_le)); },
+    async msgGerantTous(){ return copie(D.msgGerant || []).reverse(); },
+    async msgGerantVu(id){ const m = (D.msgGerant || []).find(m=>m.id===id); if (m && !m.vu_le){ m.vu_le = new Date().toISOString(); sauver(); } },
+    async adminMsgEnvoyer(commerce, texte){
+      texte = String(texte || "").trim();
+      if (!texte || texte.length > 2000) throw new Error("Message vide ou trop long (2 000 caractères au plus).");
+      D.msgGerant = D.msgGerant || []; D.msgGerant.push({id:D.suivant++, texte, cree_le:new Date().toISOString(), vu_le:null}); sauver(); return 1;
+    },
+    async adminMsgListe(){ return copie(D.msgGerant || []).reverse().map(m=>({...m, commerce:D.commerce.nom})); },
+    async adminMsgSupprimer(id){ D.msgGerant = (D.msgGerant || []).filter(m=>m.id!==id); sauver(); },
     async prospects(){
       if (!D.prospects){
         const j = n => { const d = new Date(Date.now()-n*864e5); return d.toISOString().slice(0,10); };
@@ -4545,7 +4582,7 @@ function etapesTuto(){
     {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
     {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
     {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite. Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
-    {cible:"bCloche", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
+    {cible:"bCloche", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois, messages de Reviens STP : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
     {cible:"bSupport", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
     {ecran:"ecranAccueil", cible:"bReglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
     // --- Réglages ---
@@ -4695,11 +4732,13 @@ async function afficherGerant(){
   afficherBilanGerant();
   afficherAlertesGerant();
   afficherSupportGerant();
+  afficherMessagesEnvoyes();
   afficherProspection();
   if (!$("gListe").querySelector("details.cmFiche")) $("gListe").innerHTML = `<p class="note">Chargement…</p>`;   // garde les fiches ouvertes pendant le rechargement
   let s;
   try{ s = await API.stats(); DERNIERES_STATS = s; }
   catch(e){ $("gListe").innerHTML = `<p class="note">${echapper(e.message)}</p>`; return; }
+  remplirDestinataires(s);
   const somme = k => s.reduce((t,x)=>t+Number(x[k]||0),0);
   const actifs = s.filter(x=>x.derniere_activite && Date.now()-new Date(x.derniere_activite) < 30*864e5).length;
   $("gChiffres").innerHTML = [
@@ -5057,11 +5096,13 @@ async function afficherSupport(){
   $("supListe").innerHTML = `<p class="note">Chargement…</p>`;
   try{
     const l = await API.supMesMessages();
-    $("supListe").innerHTML = l.map(m=>`<div class="msgsup">
+    let g = []; try{ g = await API.msgGerantTous(); }catch(e){}
+    const recus = g.map(m=>`<div class="msgsup"><div class="quand">${dateFr(m.cree_le)} · ✉️ Message de Reviens STP</div><div class="texte">${echapper(m.texte)}</div></div>`).join("");
+    $("supListe").innerHTML = recus + l.map(m=>`<div class="msgsup">
         <div class="quand">${dateFr(m.cree_le)} · ${m.reponse ? "✅ Répondu" : (m.lu ? "👀 Lu par le support" : "📨 Envoyé")}</div>
         <div class="texte">${echapper(m.texte)}</div>
         ${m.reponse ? `<div class="rep"><b>Réponse du support</b> (${dateFr(m.repondu_le)}) :<br>${echapper(m.reponse)}</div>` : ""}
-      </div>`).join("") || `<p class="note">Aucun message pour l'instant.</p>`;
+      </div>`).join("") || (recus ? "" : `<p class="note">Aucun message pour l'instant.</p>`);
     if (l.some(m=>!m.reponse_vue)) await API.supMarquerVues();
     badge("badgeSupport", 0);
   }catch(e){ $("supListe").innerHTML = `<p class="note">${echapper(e.message)}</p>`; }
@@ -5076,6 +5117,41 @@ $("bSupEnvoyer").onclick = ()=> occupe($("bSupEnvoyer"), async ()=>{
     message("msgSupport","✓ Message envoyé. Nous vous répondons au plus vite.","ok");
     verifierNotifs();
   }catch(e){ message("msgSupport", e.message, "err"); }
+});
+
+// Gérant : écrire à un commerce ou à tous (16/12/2026)
+function remplirDestinataires(s){
+  const sel = $("gMsgDest"), avant = sel.value;
+  sel.innerHTML = `<option value="">📣 Tous les commerces (${s.length})</option>` + s.map(x=>`<option value="${echapper(x.id)}">${echapper(x.commerce)}</option>`).join("");
+  sel.value = avant; if (sel.value !== avant) sel.value = "";
+}
+async function afficherMessagesEnvoyes(){
+  let l;
+  try{ l = await API.adminMsgListe(); }
+  catch(e){ $("gMsgListe").innerHTML = `<p class="note">${echapper(e.message)}</p>`; return; }
+  $("gMsgNb").textContent = l.length ? `(${l.length})` : "";
+  $("gMsgListe").innerHTML = l.map(m=>`<div class="msgsup" data-id="${Number(m.id)}">
+      <div class="quand"><b>${echapper(m.commerce)}</b> · ${dateFr(m.cree_le)} · ${m.vu_le ? "👀 Lu le " + dateFr(m.vu_le) : "📨 Pas encore lu"}</div>
+      <div class="texte">${echapper(m.texte)}</div>
+      <div class="actions"><button data-a="suppr">🗑 Retirer</button></div>
+    </div>`).join("") || `<p class="note">Aucun message envoyé.</p>`;
+  for (const b of $("gMsgListe").querySelectorAll("button")) b.onclick = async ()=>{
+    if (!confirm("Retirer ce message ? Le commerçant ne le verra plus.")) return;
+    try{ await API.adminMsgSupprimer(Number(b.closest(".msgsup").dataset.id)); await afficherMessagesEnvoyes(); }
+    catch(e){ alert(e.message); }
+  };
+}
+$("bGMsgEnvoyer").onclick = ()=> occupe($("bGMsgEnvoyer"), async ()=>{
+  const t = $("gMsgTexte").value.trim(), dest = $("gMsgDest").value;
+  if (!t) return message("msgGEnvoi", "Écrivez le message avant d'envoyer.", "err");
+  const qui = dest ? $("gMsgDest").selectedOptions[0].textContent : "tous les commerces";
+  if (!confirm(`Envoyer ce message à ${qui} ?`)) return;
+  try{
+    const n = await API.adminMsgEnvoyer(dest || null, t);
+    $("gMsgTexte").value = "";
+    message("msgGEnvoi", `✓ Envoyé à ${pluriel(Number(n) || 0, "commerce")}. Il apparaît sous leur cloche 🔔.`, "ok");
+    await afficherMessagesEnvoyes();
+  }catch(e){ message("msgGEnvoi", e.message, "err"); }
 });
 
 async function afficherSupportGerant(){
@@ -5150,6 +5226,22 @@ function remplirCloche(){
   }
 }
 $("bCloche").onclick = () => { remplirCloche(); $("clocheFond").classList.remove("cache"); };
+// Messages du gérant (16/12/2026) : chacun attend sous la cloche, s'ouvre en grand quand le commerçant le touche
+async function verifierMessagesGerant(){
+  let l; try{ l = await API.msgGerantNonVus(); }catch(e){ return; }
+  for (const m of l || []){
+    if (NOUVELLES.has("msg" + m.id)) continue;
+    const court = m.texte.length > 60 ? m.texte.slice(0, 57).trim() + "…" : m.texte;
+    ajouterNouvelle("msg" + m.id, "✉️", "Message de Reviens STP : " + court, () => ouvrirMessageGerant(m));
+  }
+}
+function ouvrirMessageGerant(m){
+  $("msgGDate").textContent = dateFr(m.cree_le);
+  $("msgGTexte").textContent = m.texte;
+  $("msgGFond").classList.remove("cache"); $("bMsgGOk").focus();
+  API.msgGerantVu(m.id).catch(()=>{});
+}
+$("bMsgGOk").onclick = () => { $("msgGFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); };
 $("bClocheFermer").onclick = () => { $("clocheFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); };
 async function verifierNotifs(){
   if (!SESSION || !API) return;
@@ -5158,7 +5250,7 @@ async function verifierNotifs(){
     const co = await API.rechargerCommerce();
     if (co && SESSION) for (const k of ["roue_active","roue","roue_compteur","roue_depuis","palier_roue"]) if (k in co) SESSION.commerce[k] = co[k];
   }catch(e){}
-  if (!ADMIN){ await verifierRang(); await rappelBilanMois(); await rappelPremierePromo(); return; }   // tout attend sous la cloche 🔔 (16/12/2026)   // classement (montée de rang) d'abord   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
+  if (!ADMIN){ await verifierMessagesGerant(); await verifierRang(); await rappelBilanMois(); await rappelPremierePromo(); return; }   // tout attend sous la cloche 🔔 (16/12/2026)   // classement (montée de rang) d'abord   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
   try{
     const n = await API.adminSupNonLus();
     badge("badgeGerant", n);
