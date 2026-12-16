@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="121">
+<meta name="app-version" content="122">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1688,7 +1688,7 @@ function comparerHabituel(n, h, per = PERIODES[1]){
   return sens > 0 ? {sens:"plus", texte:`▲ ${e} de plus ${per.que} (${hTxt})`} : {sens:"moins", texte:`▼ ${e} de moins ${per.que} (${hTxt})`};
 }
 const estBon = t => !!(t && t.tire_le && !t.utilise_le && t.lot && !["points","perdu"].includes(t.lot.type) && new Date(t.tire_le) >= debutMois());
-const echapper = s => String(s ?? "").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const echapper = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pluriel = (n, mot) => n + " " + mot + (n>1 ? "s" : "");
 function message(id, texte, type){ $(id).innerHTML = texte ? `<div class="msg ${type}">${echapper(texte)}</div>` : ""; }
 async function occupe(btn, fn){
