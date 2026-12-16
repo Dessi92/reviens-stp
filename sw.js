@@ -1,9 +1,9 @@
 // Reviens STP : garde la page sur la tablette pour qu'elle s'ouvre même sans internet (23/11/2026).
 // Toujours la dernière version quand internet marche (réseau d'abord), la copie gardée sinon.
 // Les échanges avec la base (Supabase) ne passent jamais par ici : ils sont gérés par la file d'attente de la page.
-const CACHE = "reviens-stp-1";
-const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
-const FICHIERS = ["./", "./index.html", "./config.js", "./manifest.json", "./icone.svg", "./icone-192.png", "./icone-512.png", SUPABASE_JS];
+const CACHE = "reviens-stp-2";
+// 16/12/2026 : bibliothèques et police copiées sur notre site (dossier lib/), plus aucun serveur extérieur.
+const FICHIERS = ["./", "./index.html", "./config.js", "./manifest.json", "./icone.svg", "./icone-192.png", "./icone-512.png", "./lib/supabase.min.js", "./lib/qrcode.min.js", "./lib/cormorant-garamond-latin.woff2"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FICHIERS.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
@@ -32,10 +32,6 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.href === SUPABASE_JS){   // bibliothèque à version fixe : la copie gardée suffit
-    e.respondWith(caches.match(req).then(r => r || fetch(req).then(n => { if (n.ok || n.type === "opaque"){ const d = n.clone(); caches.open(CACHE).then(c => c.put(req, d)); } return n; })));
-    return;
-  }
   if (url.origin !== self.location.origin) return;   // base, Stripe, etc. : jamais en cache
   e.respondWith(reseauPuisCopie(req, req.mode === "navigate" ? 6000 : 8000));
 });

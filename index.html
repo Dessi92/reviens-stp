@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="123">
+<meta name="app-version" content="124">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -609,6 +609,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <div id="msgConnexion"></div>
   </div>
   <a class="btn gris" id="bEssayerDemo" href="?demo" style="display:block;text-align:center;text-decoration:none;margin-top:14px">🎬 Démo (avec code)</a>
+  <p class="note" style="text-align:center;margin-top:14px"><a class="lien" href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales et confidentialité</a></p>
 </main>
 
 <!-- ============ APPLICATION ============ -->
@@ -1084,7 +1085,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <label for="emailNouveau">Adresse e-mail (facultatif)</label>
     <input id="emailNouveau" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ex. marie.dupont@gmail.com">
     <label class="case" id="caseAccordNouveau"><input type="checkbox" id="accordNouveau">
-      <span><b class="bonusSmsTxt cache" id="bonusSmsTxt"></b>Le client accepte de recevoir des SMS du commerce (offres, réduction disponible). Il pourra se désinscrire à tout moment.</span></label>
+      <span><b class="bonusSmsTxt cache" id="bonusSmsTxt"></b>Le client accepte de recevoir des SMS du commerce (offres, réduction disponible). Il pourra se désinscrire à tout moment. <small>Client de 15 ans ou plus (en dessous, il faut l'accord d'un parent).</small></span></label>
     <details class="infoRgpd">
       <summary>🔒 Ses coordonnées servent seulement à sa carte de fidélité chez <b id="rgpdNom">nous</b>. Jamais vendues ni partagées, effacées après 3 ans sans passage. Il peut les faire modifier ou supprimer à tout moment au comptoir. <u>En savoir plus</u></summary>
       <p>Le commerce est responsable de ces données ; elles sont hébergées par Reviens STP pour son compte. Base légale : l'accord du client pour participer au programme. Le client peut aussi s'adresser à la CNIL (cnil.fr).</p>
@@ -3323,7 +3324,7 @@ async function demarrer(){
     API = apiDemo();
     if (DEMO_DISTANCE){ setTimeout(demoSignal, 1500); setInterval(demoSignal, 20000); }
   } else {
-    await chargerScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
+    await chargerScript("lib/supabase.min.js");   // copie de supabase-js@2.45.4 sur notre site (16/12/2026 : aucun serveur extérieur)
     const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
     API = avecHorsLigne(apiSupabase(sb));   // sans internet : passages gardés sur la tablette, envoyés au retour du Wi-Fi
     sb.auth.onAuthStateChange(async (evt)=>{
@@ -3580,9 +3581,10 @@ function appliquerTheme(cle){
 let policeChargee = false;
 function chargerPolice(){
   if (policeChargee) return; policeChargee = true;
-  const l = document.createElement("link"); l.rel = "stylesheet";
-  l.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap";
-  document.head.appendChild(l);
+  // Police hébergée chez nous (16/12/2026) : plus d'appel à Google Fonts (RGPD : l'adresse IP du visiteur n'est plus envoyée à Google)
+  const st = document.createElement("style");
+  st.textContent = '@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600 700;font-display:swap;src:url(lib/cormorant-garamond-latin.woff2) format("woff2")}';
+  document.head.appendChild(st);
 }
 // Accroche « Votre fidélité est récompensée » + règles du programme : sur l'écran de caisse de tous les commerces
 function majAccroche(){
@@ -4514,7 +4516,7 @@ async function afficherParrainage(){
     catch(e){ message("msgParrain", e.message, "err"); }
   });
   try{
-    if (!window.qrcode) await chargerScript("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js");
+    if (!window.qrcode) await chargerScript("lib/qrcode.min.js");   // qrcode-generator@1.4.4
     const q = qrcode(0, "M"); q.addData(lien); q.make();
     if ($("parQr")) $("parQr").innerHTML = q.createSvgTag({cellSize:4, margin:2, scalable:true});
   }catch(e){ if ($("parQr")) $("parQr").innerHTML = ""; }
