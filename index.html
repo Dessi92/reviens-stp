@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="122">
+<meta name="app-version" content="123">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -562,6 +562,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .rangPuce .rangBarre{width:160px;height:6px;border-radius:3px;background:#eee;overflow:hidden}
   .rangPuce .rangBarre i{display:block;height:100%;background:var(--rc,#b08d57)}
   #rangFond{z-index:50}
+  .clocheItem{display:block;width:100%;text-align:left;background:var(--fond,#f6f1e9);border:2px solid #e8dcc8;border-radius:14px;padding:12px 14px;margin:0 0 8px;font-size:16px;font-weight:700;cursor:pointer;color:inherit}
   #rangFond .boite{text-align:center;border:4px solid var(--rc,#b08d57)}
   #rangEmo{font-size:72px;line-height:1.1}
   #rangTitre{color:var(--rc,#b08d57);margin:6px 0}
@@ -787,6 +788,14 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p id="moisPlus" style="font-size:16px;margin:12px 0 4px"></p>
     <p class="note" id="moisNote"></p>
     <button class="btn principal" id="bMoisOk" style="width:100%">Merci ! 👍</button>
+  </div>
+</div>
+<div id="clocheFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="clocheTitre">
+  <div class="boite">
+    <h2 id="clocheTitre">🔔 Mes nouvelles</h2>
+    <p class="note" style="margin-top:0">Rien que pour vous : vos clients ne voient pas ces messages.</p>
+    <div id="clocheListe"></div>
+    <button class="btn gris" id="bClocheFermer" style="width:100%;margin-top:6px">Fermer</button>
   </div>
 </div>
 <div id="rangFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="rangTitre">
@@ -1033,6 +1042,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <button id="bListe" title="Mes clients">👥</button>
   <button id="bSms" title="SMS">📱</button>
   <button id="bSupport" title="Support">💬<b class="badge cache" id="badgeSupport"></b></button>
+  <button id="bCloche" class="cache" title="Mes nouvelles">🔔<b class="badge cache" id="badgeCloche"></b></button>
   <button id="bGerant" class="cache" title="Espace gérant">📊<b class="badge cache" id="badgeGerant"></b></button>
   <button id="bReglages" title="Réglages">⚙️</button>
 </header>
@@ -3477,6 +3487,7 @@ async function entrer(){
   $("bGerant").classList.toggle("cache", !admin);
   $("bDemoFond").classList.toggle("cache", !admin || DEMO);   // bouton « Démo » en haut, pour le fondateur seulement
   ADMIN = admin; dernierNonLus = null;
+  NOUVELLES.clear(); majCloche();
   majBoutonBilan();
   if (!DEMO && !admin && !await appareilAutorise()) return;
   verifierNotifs();
@@ -3806,7 +3817,7 @@ async function rappelBilanMois(maintenant = new Date()){
   try{ localStorage.setItem(jour, maintenant.toDateString()); }catch(e){}   // avant l'appel : une seule demande par jour, même sans passage
   let b; try{ b = await API.bilanMois(); }catch(e){ try{ localStorage.removeItem(jour); }catch(x){} return false; }
   if (!b || !Number(b.passages)) return false;
-  alerte(`📅 Votre bilan ${/^[aeiou]/.test(nomMois(b.mois)) ? "d'" : "de "}${nomMois(b.mois)} est prêt : touchez ici`, () => ouvrirBilanMois());
+  ajouterNouvelle("bilan", "📅", `Votre bilan ${/^[aeiou]/.test(nomMois(b.mois)) ? "d'" : "de "}${nomMois(b.mois)} est prêt`, () => ouvrirBilanMois());
   return true;
 }
 $("bMoisOk").onclick = ()=>{ $("moisFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache") && $("finFond").classList.contains("cache")) focusTel(); };
@@ -3829,7 +3840,7 @@ async function rappelPremierePromo(maintenant = new Date()){
   const n = (l || []).filter(c => c.accord_sms).length;
   if (n < PROMO_OFFERTE_MIN) return false;
   try{ localStorage.setItem(CLE_PROMO_OFFERTE, JSON.stringify({n:r.n + 1, le:maintenant.getTime()})); }catch(x){}
-  alerte(`🎁 Votre première promo est offerte : envoyez-la à vos ${n} clients qui acceptent les SMS (touchez ici)`, () => montrer("ecranSms"));
+  ajouterNouvelle("promo", "🎁", `Votre première promo est offerte : envoyez-la à vos ${n} clients qui acceptent les SMS`, () => montrer("ecranSms"));
   return true;
 }
 
@@ -3928,13 +3939,9 @@ const texteTop = cl => cl && cl.top && cl.top <= 50 ? `Vous êtes dans le top ${
 let CLASSEMENT = null;
 function afficherClassement(cl){
   CLASSEMENT = cl;
-  const z = $("aRang");
-  if (!cl || ADMIN){ z.classList.add("cache"); return; }
+  $("aRang").classList.add("cache");   // 16/12/2026 (retour de Yoann) : plus de badge sur l'écran d'accueil, que voient les clients
+  if (!cl || ADMIN) return;
   const n = Number(cl.clients) || 0, r = rangInfo(n, cl.atteints || []);
-  z.style.setProperty("--rc", r.rang.c);
-  z.innerHTML = `<span>${r.rang.emo} <b>${r.rang.nom}</b> · ${r.suivant ? `plus que ${pluriel(r.reste, "client")} → ${r.suivant.emo} ${r.suivant.nom}` : `${n} clients`}</span>`
-    + (r.suivant ? `<span class="rangBarre"><i style="width:${r.pct}%"></i></span>` : "");
-  z.classList.remove("cache");
   const faits = new Set((cl.atteints || []).map(a => a.seuil));
   $("rangContenu").innerHTML = `<p style="font-size:18px;margin:4px 0">${r.rang.emo} Votre rang : <b style="color:${r.rang.c}">${r.rang.nom}</b> · ${pluriel(n, "client")}</p>`
     + (r.suivant ? `<p class="note" style="margin:0">Encore <b>${pluriel(r.reste, "client")}</b> pour passer ${r.suivant.emo} <b>${r.suivant.nom}</b> et gagner <b>${r.suivant.sms} SMS offerts</b>.</p>` : `<p class="note" style="margin:0">Rang le plus haut atteint : bravo, quelle boutique ! 👑</p>`)
@@ -3958,13 +3965,15 @@ function montrerRang(cl, nouveaux){
 }
 async function verifierRang(){
   if (!SESSION || !SESSION.commerce || ADMIN) return false;
-  if (!$("roueFond").classList.contains("cache") || !$("palierFond").classList.contains("cache")) { setTimeout(verifierRang, 2000); return false; }   // la roue et la fête d'abord
   let cl; try{ cl = await API.classement(); }catch(e){ return false; }
   afficherClassement(cl);
   const nouveaux = (cl.atteints || []).filter(a => !a.vu);
-  if (!nouveaux.length || !$("rangFond").classList.contains("cache")) return false;
-  montrerRang(cl, nouveaux);
-  try{ await API.classementVu(); }catch(e){}
+  if (!nouveaux.length) return false;
+  // 16/12/2026 : plus de fête devant les clients ; la nouvelle attend sous la cloche 🔔
+  const haut = RANGS.find(r => r.seuil === Math.max(...nouveaux.map(a => a.seuil)));
+  const sms = nouveaux.reduce((t, a) => t + (Number(a.sms) || 0), 0);
+  ajouterNouvelle("rang", haut.emo, (haut.seuil ? `Nouveau rang : ${haut.nom} !` : "Votre classement commence : rang Bois")
+    + (sms ? ` +${sms} SMS offerts` : ""), async () => { montrerRang(cl, nouveaux); try{ await API.classementVu(); }catch(e){} });
   return true;
 }
 function fermerRang(){ $("rangFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); }
@@ -3980,12 +3989,14 @@ async function verifierPalierClients(){
   if (!$("roueFond").classList.contains("cache")) return setTimeout(verifierPalierClients, 2000);   // la roue d'abord
   let n; try{ n = (await API.liste()).length; }catch(e){ return; }
   const p = PALIERS_CLIENTS.find(x => n === x - 1 || n === x);
-  if (!p) return;
-  if (n === p && RANGS.some(r => r.seuil === p)) return;   // palier qui est aussi un rang : c'est la fenêtre du classement qui fête
+  if (!p) return retirerNouvelle("palier");
+  if (n === p && RANGS.some(r => r.seuil === p)) return retirerNouvelle("palier");   // palier qui est aussi un rang : c'est la fenêtre du classement qui fête
   // « veille2 » (23/11/2026) : nouvelle grande fenêtre, montrée même si l'ancienne petite a déjà été vue
   const veille = n === p - 1, cle = `reviens_palier_${SESSION.commerce.id}_${p}_${veille ? "veille2" : "atteint"}`;
-  try{ if (localStorage.getItem(cle)) return; localStorage.setItem(cle, "1"); }catch(e){}
-  montrerPalier(p, veille);
+  try{ if (localStorage.getItem(cle)) return; }catch(e){}
+  // 16/12/2026 : sous la cloche 🔔 (plus devant les clients) ; « vu » seulement quand le commerçant l'ouvre
+  ajouterNouvelle("palier", "⭐", veille ? `Plus qu'un client et vous serez à ${p} clients !` : `${p} clients atteints, bravo !`,
+    () => { try{ localStorage.setItem(cle, "1"); }catch(e){} montrerPalier(p, veille); });
 }
 function montrerPalier(p, veille){
   const t = leTheme(themeActif), em = t.e.slice(0, 3);
@@ -4525,13 +4536,14 @@ function etapesTuto(){
   if (roue) e.push({ecran:"ecranAccueil", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois."});
   e.push(
     {ecran:"ecranAccueil", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez comme d'habitude : les points sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient."},
-    {ecran:"ecranAccueil", cible:"aRang", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Touchez votre badge pour voir le prochain rang."},
+    {ecran:"ecranAccueil", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Votre rang est dans Réglages → Mon classement."},
     // --- Les boutons du haut ---
     {cible:"bListe", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
     {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
     {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
     {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
     {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite. Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
+    {cible:"bCloche", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
     {cible:"bSupport", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
     {ecran:"ecranAccueil", cible:"bReglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
     // --- Réglages ---
@@ -5114,6 +5126,29 @@ function alerte(texte, action){
   d.onclick = ()=>{ d.remove(); action && action(); };
   document.body.appendChild(d); setTimeout(()=>d.remove(), 7000);
 }
+// Cloche 🔔 (16/12/2026, retour de Yoann, Maison Louise) : l'écran d'accueil est vu par les clients.
+// Les nouvelles du commerçant (rang, SMS gagnés, palier, bilan du mois, promo offerte) n'y apparaissent plus :
+// elles attendent sous la cloche, dans les boutons du haut, et s'ouvrent quand le commerçant a le temps.
+const NOUVELLES = new Map();   // clé → {emo, texte, ouvrir}
+function ajouterNouvelle(cle, emo, texte, ouvrir){ NOUVELLES.set(cle, {emo, texte, ouvrir}); majCloche(); return true; }
+function retirerNouvelle(cle){ if (NOUVELLES.delete(cle)) majCloche(); }
+function majCloche(){
+  $("bCloche").classList.toggle("cache", !!ADMIN);   // toujours à la même place pour le commerçant ; le chiffre dit s'il y a du nouveau
+  badge("badgeCloche", NOUVELLES.size);
+  if (!$("clocheFond").classList.contains("cache")) remplirCloche();
+}
+function remplirCloche(){
+  const z = $("clocheListe"); z.innerHTML = "";
+  if (!NOUVELLES.size){ z.innerHTML = `<p class="note">Pas de nouvelle pour l'instant.</p>`; return; }
+  for (const [cle, x] of NOUVELLES){
+    const b = document.createElement("button"); b.type = "button"; b.className = "clocheItem";
+    b.textContent = `${x.emo} ${x.texte}`;
+    b.onclick = () => { $("clocheFond").classList.add("cache"); retirerNouvelle(cle); x.ouvrir(); };
+    z.appendChild(b);
+  }
+}
+$("bCloche").onclick = () => { remplirCloche(); $("clocheFond").classList.remove("cache"); };
+$("bClocheFermer").onclick = () => { $("clocheFond").classList.add("cache"); if (!$("ecranAccueil").classList.contains("cache")) focusTel(); };
 async function verifierNotifs(){
   if (!SESSION || !API) return;
   try{ badge("badgeSupport", await API.supReponsesNonVues()); }catch(e){}
@@ -5121,7 +5156,7 @@ async function verifierNotifs(){
     const co = await API.rechargerCommerce();
     if (co && SESSION) for (const k of ["roue_active","roue","roue_compteur","roue_depuis","palier_roue"]) if (k in co) SESSION.commerce[k] = co[k];
   }catch(e){}
-  if (!ADMIN){ if (await verifierRang()) return; if (!(await rappelBilanMois())) rappelPremierePromo(); return; }   // classement (montée de rang) d'abord   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
+  if (!ADMIN){ await verifierRang(); await rappelBilanMois(); await rappelPremierePromo(); return; }   // tout attend sous la cloche 🔔 (16/12/2026)   // classement (montée de rang) d'abord   // « votre bilan du mois est prêt » (du 1er au 15, une fois par jour), sinon « première promo offerte »
   try{
     const n = await API.adminSupNonLus();
     badge("badgeGerant", n);
