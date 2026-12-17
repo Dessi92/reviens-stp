@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="125">
+<meta name="app-version" content="126">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -1461,6 +1461,11 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <textarea id="smsAvisTexte" maxlength="300" style="min-height:80px;margin-top:10px"></textarea>
       <div class="smsTags" data-cible="smsAvisTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button><button data-tag="{lien}">+ lien d'avis</button></div>
       <div id="smsAvisInfo"></div>
+      <div id="smsAvisRattr" class="cache" style="margin-top:10px">
+        <button class="btn" id="bAvisRattr" style="width:100%">📨 Envoyer aussi aux clients déjà venus</button>
+        <p class="note" style="margin-top:4px">Les clients déjà venus assez de fois, qui ont dit oui aux SMS et n'ont jamais reçu la demande, la reçoivent d'un coup (vous voyez le nombre et le prix avant).</p>
+        <div id="msgAvisRattr"></div>
+      </div>
     </div>
     <label for="smsExp">Nom de l'expéditeur (ce que le client voit à la place d'un numéro)</label>
     <input id="smsExp" type="text" maxlength="11" placeholder="ex. Louise" autocapitalize="off" spellcheck="false">
@@ -1810,6 +1815,7 @@ function apiSupabase(sb){
     async adminContacts(){ return v(await sb.rpc("admin_contacts")); },
     async smsEtat(){ return v(await sb.rpc("sms_etat")); },
     async smsPromo(texte, ids){ return v(await sb.rpc("sms_promo", {p_texte:texte, p_clients:ids || null})); },
+    async smsAvisRattrapage(envoyer, max){ return v(await sb.rpc("sms_avis_rattrapage", {p_envoyer:!!envoyer, p_max:max ?? null})); },
     async adminSmsListe(){ return v(await sb.rpc("admin_sms_liste")); },
     async adminSms(id, actif){ v(await sb.rpc("admin_sms", {p_id:id, p_active:actif})); },
     async adminSmsExpediteur(id, nom){ return v(await sb.rpc("admin_sms_expediteur", {p_id:id, p_nom:nom || null})); },
@@ -2411,6 +2417,28 @@ function apiDemo(){
         lots: lots.slice().sort((a,b)=>new Date(b.cree_le)-new Date(a.cree_le)).slice(0,20)
           .map(l=>({type:l.type, texte:l.texte, cree_le:l.cree_le, envoye_le:l.envoye_le, statut:l.statut, nb_clients:l.nb_clients, nb_sms:l.nb_sms, revenus:revenus(l)}))};
     },
+    // 17/12/2026 : demande d'avis d'un coup aux clients déjà venus (mêmes règles que la base)
+    async smsAvisRattrapage(envoyer, max){
+      const co = D.commerce, av = co.sms && co.sms.avis, e = await this.smsEtat(), pl = new Set(e.plafond);
+      if (!co.sms_active) throw new Error("Les SMS ne sont pas encore ouverts pour votre commerce.");
+      if (!av || !av.actif) throw new Error("Activez d'abord « Avis Google » et enregistrez.");
+      if (!AVIS_LIEN_OK(av.lien)) throw new Error("Lien d'avis Google manquant ou incorrect.");
+      const n = Math.max(1, Math.min(5, Number(av.visite) || 2)), deja = new Set((D.sms_lots || []).filter(l => l.type === "avis").flatMap(l => l.clients || []));
+      let dest = D.clients.filter(c => c.accord_sms && c.visites >= n && !pl.has(c.id) && !deja.has(c.id))
+        .sort((a, b) => new Date(b.derniere_visite || 0) - new Date(a.derniere_visite || 0) || b.id - a.id);   // les plus récents d'abord
+      const parts = c => smsParts(smsTexte(avisTexteExemple(av), c.nom));
+      let cumul = 0, nbPossible = 0, coutPossible = 0;
+      for (const c of dest){ cumul += parts(c); const k = Math.round(cumul * SMS_PRIX * 1000) / 1000; if (k > e.solde + 1e-9) break; nbPossible++; coutPossible = k; }
+      if (max != null) dest = dest.slice(0, Math.max(0, max));
+      const nb = dest.reduce((t, c) => t + parts(c), 0), cout = Math.round(nb * SMS_PRIX * 1000) / 1000;
+      const envoye_le = prochainCreneau().toISOString(), res = {nb_clients:dest.length, nb_sms:nb, cout, solde:e.solde, visite:n, envoye_le, envoye:false, nb_possible:nbPossible, cout_possible:coutPossible};
+      if (!envoyer || !dest.length) return res;
+      if (cout > e.solde + 1e-9) throw new Error(`Cet envoi coûte ${eurosSms(cout)}, votre porte-monnaie SMS contient ${eurosSms(e.solde)}. Rechargez-le pour l'envoyer.`);
+      co.sms_solde = Math.round((e.solde - cout) * 1000) / 1000;
+      (D.sms_lots = D.sms_lots || []).push({id:D.suivant++, type:"avis", texte:av.texte, cree_le:new Date().toISOString(), envoye_le, statut:"demo", nb_clients:dest.length, nb_sms:nb, cout, clients:dest.map(c => c.id)});
+      sauver();
+      return {...res, solde:co.sms_solde, envoye:true};
+    },
     async smsPromo(texte, ids){
       const co = D.commerce, e = await this.smsEtat(), pl = new Set(e.plafond), choix = ids ? new Set(ids) : null;
       if (ids && !ids.length) throw new Error("Choisissez au moins un client.");
@@ -2800,6 +2828,7 @@ function lireSmsForm(){
 }
 async function afficherSms(){
   const c = SESSION.commerce, r = smsReglages();
+  majAvisRattr(); message("msgAvisRattr", "");
   $("smsExp").value = r.expediteur_demande || c.sms_expediteur || "";
   $("smsExp").placeholder = "ex. " + (smsExpediteur(c.nom) || "Louise");
   majSmsExpNote();
@@ -2895,10 +2924,16 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
   // Nouveau nom (ou ancienne demande sans lettre) : la lettre d'autorisation signée fait la demande (08/12/2026)
   const aSigner = r.expediteur_demande && !lettreSignee(r.expediteur_demande) ? r.expediteur_demande : "";
   if (aSigner) r.expediteur_demande = (SESSION.commerce.sms || {}).expediteur_demande || "";   // la demande en cours ne bouge pas avant la signature
+  const avisAvant = !!((SESSION.commerce.sms || {}).avis || {}).actif;
   try{ SESSION.commerce = await API.majCommerce(SESSION.commerce.id, {sms:r}); }
   catch(e){ return message("msgSms", e.message, "err"); }
-  majSmsExpNote(); majSmsApercus();
-  if (!aSigner) return message("msgSms", r.expediteur_demande ? `✓ Enregistré. Nom d'expéditeur « ${r.expediteur_demande} » demandé.` : "✓ Relances enregistrées.", "ok");
+  majSmsExpNote(); majSmsApercus(); majAvisRattr();
+  const avisNouveau = r.avis.actif && !avisAvant;
+  if (!aSigner){
+    message("msgSms", r.expediteur_demande ? `✓ Enregistré. Nom d'expéditeur « ${r.expediteur_demande} » demandé.` : "✓ Relances enregistrées.", "ok");
+    if (avisNouveau) await proposerAvisRattrapage(false);   // 17/12/2026 : avis activé → proposé aux clients déjà venus
+    return;
+  }
   message("msgSms", `✓ Relances enregistrées. Il reste à signer la lettre pour « ${aSigner} ».`, "ok");
   await ouvrirLettre(aSigner, async ok => {
     if (!ok) return;
@@ -2906,6 +2941,31 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
     message("msgSms", `✓ Lettre signée : nom d'expéditeur « ${aSigner} » demandé.`, "ok");
   });
 });
+// 17/12/2026 : demande d'avis d'un coup aux clients déjà venus (bouton, et proposé dès que l'avis est activé)
+function majAvisRattr(){ $("smsAvisRattr").classList.toggle("cache", !(((SESSION.commerce.sms || {}).avis || {}).actif)); }
+async function proposerAvisRattrapage(depuisBouton){
+  let r;
+  try{ r = await API.smsAvisRattrapage(false); }
+  catch(e){ if (depuisBouton) message("msgAvisRattr", e.message, "err"); return; }
+  if (!r.nb_clients){ if (depuisBouton) message("msgAvisRattr", "Aucun client à qui l'envoyer pour l'instant : ils l'ont déjà reçue, ou n'ont pas dit oui aux SMS.", "info"); return; }
+  const n = Number(r.visite) || 2, quand = creneauFr(new Date(r.envoye_le)), cible = msg => message(depuisBouton ? "msgAvisRattr" : "msgSms", msg, msg.startsWith("✓") ? "ok" : "err");
+  const intro = `⭐ ${pluriel(r.nb_clients, "client")} déjà venu${r.nb_clients > 1 ? "s" : ""} ${n} fois ou plus ${r.nb_clients > 1 ? "n'ont" : "n'a"} pas encore reçu la demande d'avis.`;
+  let max = null;
+  if (Number(r.cout) > Number(r.solde) + 1e-9){
+    // 17/12/2026 : le porte-monnaie ne suffit pas pour tous → on propose le maximum possible (les clients venus le plus récemment)
+    const p = Number(r.nb_possible) || 0;
+    if (!p) return cible(`${intro} Il faut ${eurosSms(Number(r.cout))}, votre porte-monnaie SMS contient ${eurosSms(Number(r.solde))} : rechargez-le pour l'envoyer.`);
+    if (!confirm(`${intro}\n\nVotre porte-monnaie (${eurosSms(Number(r.solde))}) permet de l'envoyer à ${p} sur ${r.nb_clients} : ceux venus le plus récemment.\n\nL'envoyer à ces ${p} clients maintenant ?\nPrix : ${eurosSms(Number(r.cout_possible))}.\nEnvoi : ${quand}.\n(Les autres pourront la recevoir après une recharge, avec le bouton « 📨 Envoyer aussi aux clients déjà venus ».)`)) return;
+    max = p;
+  }
+  else if (!confirm(`${intro}\n\nLeur envoyer maintenant ?\nPrix : ${eurosSms(Number(r.cout))} (porte-monnaie : ${eurosSms(Number(r.solde))}).\nEnvoi : ${quand}.`)) return;
+  try{
+    const f = await API.smsAvisRattrapage(true, max);
+    try{ await afficherSms(); }catch(_){}   // historique et porte-monnaie à jour (efface les messages : on écrit après)
+    message(depuisBouton ? "msgAvisRattr" : "msgSms", `✓ Demande d'avis ${DEMO ? "enregistrée (démo : rien n'est vraiment envoyé)" : "prête"} pour ${pluriel(f.nb_clients, "client")}, envoi ${quand}.`, "ok");
+  }catch(e){ message(depuisBouton ? "msgAvisRattr" : "msgSms", e.message, "err"); }
+}
+$("bAvisRattr").onclick = ()=> occupe($("bAvisRattr"), () => proposerAvisRattrapage(true));
 // Lettres d'autorisation déjà signées par ce commerce (pour ne pas la redemander)
 var MES_LETTRES = [];
 async function chargerMesLettres(){ try{ MES_LETTRES = await API.mesLettres(); }catch(e){ MES_LETTRES = []; } return MES_LETTRES; }
@@ -4581,7 +4641,7 @@ function etapesTuto(){
     {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
     {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
     {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
-    {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite. Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
+    {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite (et d'un coup aux clients déjà venus). Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
     {cible:"bCloche", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois, messages de Reviens STP : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
     {cible:"bSupport", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
     {ecran:"ecranAccueil", cible:"bReglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
