@@ -33,5 +33,6 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // base, Stripe, etc. : jamais en cache
+  if (url.pathname.endsWith(".mp4")) return;          // vidéos : lues directement, jamais gardées
   e.respondWith(reseauPuisCopie(req, req.mode === "navigate" ? 6000 : 8000));
 });

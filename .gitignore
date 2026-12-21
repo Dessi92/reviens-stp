@@ -14,3 +14,5 @@ journal.md
 documents/
 # Fichiers créés par erreur à la racine (variable shell non remplacée) : jamais en ligne
 /documents*.pdf
+# Sons de travail pour les vidéos (ElevenLabs) : jamais en ligne
+voix reviens stp/

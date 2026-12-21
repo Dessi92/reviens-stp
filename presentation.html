@@ -81,6 +81,8 @@
   .direct i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2ea043;margin-right:5px;vertical-align:1px;animation:pouls 1.6s infinite}
   @keyframes pouls{0%{box-shadow:0 0 0 0 rgba(46,160,67,.6)}70%{box-shadow:0 0 0 8px rgba(46,160,67,0)}100%{box-shadow:0 0 0 0 rgba(46,160,67,0)}}
   .rgpd{max-width:860px;margin:0 auto}
+  .cadreVideo{max-width:860px;margin:0 auto;border-radius:18px;overflow:hidden;box-shadow:0 16px 36px rgba(60,30,20,.18);background:#9b2c2c}
+  .cadreVideo video{display:block;width:100%;aspect-ratio:16/9}
   .rgpd .tete{display:flex;gap:14px;align-items:center;background:var(--vertclair);border:2px solid var(--vert);border-radius:18px;padding:16px 18px;margin-bottom:16px}
   .rgpd .tete .ico{font-size:40px}
   .rgpd .tete b{color:var(--vert);font-size:20px;display:block}
@@ -147,6 +149,11 @@
     </div>
   </div></div>
 </div></div>
+
+<section class="video"><div class="bloc">
+  <h2>Reviens STP en moins d'une minute</h2>
+  <div class="cadreVideo"><video controls playsinline preload="none" poster="videos/couverture.jpg"><source src="videos/reviens-stp.mp4" type="video/mp4">Votre navigateur ne lit pas la vidéo.</video></div>
+</div></section>
 
 <section class="bande"><div class="bloc">
   <h2>Ça marche déjà chez des commerçants</h2>
