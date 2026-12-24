@@ -16,3 +16,5 @@ documents/
 /documents*.pdf
 # Sons de travail pour les vidéos (ElevenLabs) : jamais en ligne
 voix reviens stp/
+# Carte du code (22/12/2026) : jamais en ligne
+carte_code.md
