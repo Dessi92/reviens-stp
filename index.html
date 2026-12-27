@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="127">
+<meta name="app-version" content="128">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -43,7 +43,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .carte{background:var(--carte);border:1px solid var(--bord);border-radius:16px;padding:16px;margin-bottom:16px}
   label{display:block;font-weight:600;margin:12px 0 6px}
   label:first-child{margin-top:0}
-  input[type=tel],input[type=text],input[type=email],input[type=password],input[type=number]{
+  input[type=tel],input[type=text],input[type=email],input[type=password],input[type=number],input[type=url]{
     width:100%;font-size:17px;padding:11px 13px;border:2px solid var(--bord);border-radius:12px;background:#fff;color:var(--texte)}
   input.grand{font-size:22px;padding:12px 14px}
   /* Clavier numérique à l'écran (comme un code de carte bancaire) */
@@ -132,6 +132,16 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   .smsTags button{border:1px solid var(--bord);background:var(--carte);color:var(--texte);border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer}
   .smsBloc{border:1px solid var(--bord);border-radius:14px;padding:12px;margin:12px 0;background:#fff}
   .smsBloc .case{margin-top:0}
+  /* Mise en route (v128) : les 3 envois automatiques en 3 boutons */
+  .merLigne{border:1px solid var(--bord);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+  .merLigne.on{background:var(--vertclair);border-color:var(--vert)}
+  .merTete{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .merTete .merTxt{flex:1 1 230px;min-width:0}
+  .merTete .merTxt b{display:block;font-size:17px}
+  .merTete .merTxt span{font-size:14px;color:var(--doux)}
+  .merTete .btn{width:auto;margin:0;padding:12px 20px;font-size:16px;flex:none}
+  .merOk{font-weight:700;color:var(--vert);white-space:nowrap}
+  .merLigne .merArret{border:0;background:none;color:var(--doux);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:10px 4px}
   .cible{border:1px solid var(--bord);border-radius:14px;padding:14px;margin:14px 0;background:#fff}
   .cibleTete{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:10px}
   .cNum{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center}
@@ -1398,6 +1408,12 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <div id="smsBandeau" class="smsBandeau"></div>
     <div class="chiffres" id="smsChiffres" style="margin-bottom:0"></div>
   </div>
+  <div class="carte" id="carteMiseEnRoute">
+    <h2>🚀 Mise en route</h2>
+    <p class="note" style="margin-top:-6px">Trois SMS qui partent tout seuls, avec le texte déjà prêt. Vous voyez le message et le prix avant de dire oui, et vous arrêtez quand vous voulez.</p>
+    <div id="merListe"></div>
+    <div id="msgMer" role="status"></div>
+  </div>
   <div class="carte" id="carteSmsRech">
     <h2>💳 Recharger mon porte-monnaie SMS</h2>
     <p class="note" style="margin-top:-6px">Rechargez d'avance, puis envoyez : chaque SMS est payé avec ce solde (<b id="smsPrixTxt">8 centimes</b> le SMS). Le solde n'expire jamais.</p>
@@ -1436,7 +1452,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   </div>
   <div class="carte" id="carteSmsAuto">
     <h2>🤖 Envois automatiques</h2>
-    <p class="note" style="margin-top:-6px">Chaque jour à 10 h (sauf le dimanche et les jours fériés), l'application regarde qui relancer et envoie le SMS toute seule. Un client reçoit chaque message une seule fois, jusqu'à son prochain passage.</p>
+    <p class="note" style="margin-top:-6px">Du lundi au samedi, dès 10 h (jamais les jours fériés), l'application regarde qui relancer et envoie le SMS toute seule. Un client reçoit chaque message une seule fois, jusqu'à son prochain passage.</p>
     <div class="smsBloc">
       <label class="case"><input type="checkbox" id="smsRelActif">
         <span><b>« Vous nous manquez »</b> : quand un client n'est pas venu depuis
@@ -2871,7 +2887,94 @@ async function afficherSms(){
         <div class="c">${pluriel(l.nb_clients, "client")} · ${l.nb_sms} SMS · ${rev}${l.non_envoyes ? ` · ${l.non_envoyes} non parti${l.non_envoyes > 1 ? "s" : ""} (remboursé${l.non_envoyes > 1 ? "s" : ""})` : ""}</div></div>`;
     }).join("") || `<p class="note">Aucun SMS envoyé pour l'instant.</p>`;
   }
-  majSmsApercus();
+  majSmsApercus(); majMiseEnRoute();
+}
+// ---------- Mise en route (v128) : les 3 envois automatiques en 3 boutons. Mêmes réglages que « 🤖 Envois automatiques » :
+// un appui montre le message et le prix, le 2e active. Seul l'envoi choisi change, le reste des réglages ne bouge pas.
+const MER = {ouvert:null, choix:[
+  ["relance", "😴 Faire revenir les absents", r=>`Un petit mot aux clients pas venus depuis ${r.jours} jours`, "smsRelActif"],
+  ["presque", "🎁 Prévenir ceux qui y sont presque", r=>`« Plus qu'un passage », s'ils ne sont pas venus depuis ${r.jours} jours`, "smsPresActif"],
+  ["avis", "⭐ Recevoir plus d'avis Google", r=>`Une demande d'avis à la ${Number(r.visite) === 1 ? "1re" : (Number(r.visite) || 2) + "e"} visite, une seule fois par client`, "smsAvisActif"],
+]};
+// Réglage enregistré ; un texte vide est remplacé par le texte proposé (sinon rien ne partirait)
+function merReglage(k){ const r = smsReglages()[k]; return String(r.texte || "").trim() ? r : {...r, texte:SMS_DEFAUT[k].texte}; }
+// Le serveur cherche qui relancer toutes les 5 minutes pendant les heures d'envoi (sms_tache) : activé en journée, ça part presque tout de suite
+function merQuand(){ const q = creneauFr(prochainCreneau()); return q === "tout de suite" ? "dans les minutes qui suivent" : q; }
+// Premier envoi : environ ces clients-là (mêmes règles que la base : accord SMS, absence de X à X + 30 jours, 2 SMS par mois au plus)
+function merPremier(k, regle){
+  const c = SESSION.commerce, pl = smsPlafond();
+  const l = SMS_DEST.filter(x => { const a = jAvant(x.derniere_visite);
+    return !pl.has(x.id) && a >= regle.jours && a < regle.jours + 30 && (k === "relance" || Number(x.points) + Number(c.points_par_passage) >= Number(c.seuil)); });
+  return {n:l.length, cout:l.reduce((t, x) => t + smsParts(smsTexte(regle.texte, x.nom)), 0) * SMS_PRIX};
+}
+function merApercu(k, regle){
+  const solde = SMS_ETAT.solde, modele = k === "avis" ? avisTexteExemple(regle) : regle.texte, i = smsInfoTexte(modele, nomExemple()), prix1 = eurosSms(i.parts * SMS_PRIX);
+  let t;
+  if (k === "avis") t = `Environ <b>${prix1}</b> par client, une seule fois. Le SMS part juste après son passage (entre 10 h et 19 h, sinon le prochain jour d'envoi à 10 h).`;
+  else {
+    const p = merPremier(k, regle);
+    t = (p.n ? `Premier envoi <b>${merQuand()}</b> : environ <b>${pluriel(p.n, "client")}</b>, soit <b>${eurosSms(p.cout)}</b>.` : "Aucun client à prévenir pour l'instant.")
+      + ` Ensuite, l'application regarde chaque jour : environ <b>${prix1}</b> par client prévenu.`;
+    if (p.cout > solde + 1e-9 && solde > 0) t += `<br><span class="att">Votre porte-monnaie contient ${eurosSms(solde)} : les clients venus le plus récemment passent d'abord.</span>`;
+  }
+  if (solde < i.parts * SMS_PRIX) t += `<br><span class="att">Votre porte-monnaie (${eurosSms(solde)}) ne suffit pas pour un SMS : rien ne partira avant une recharge.</span>`;
+  return smsBulle(i.texte) + `<div class="smsCompte" style="font-size:15px">${i.parts > 1 ? `Message long : il compte pour <b>${i.parts} SMS</b>. ` : ""}${t}</div>`;
+}
+function merDetail(k, regle){
+  return (k === "avis" ? `<label for="merLien" style="margin-top:12px">Votre lien d'avis Google</label>
+      <input id="merLien" type="url" inputmode="url" maxlength="160" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false" value="${echapper(regle.lien || "")}">
+      <p class="note" style="margin-top:4px">Sur Google, connecté à votre compte : cherchez votre commerce, puis « Demander des avis », et copiez le lien.</p>` : "")
+    + `<div id="merApercu">${merApercu(k, regle)}</div>
+    <div class="ligne"><button type="button" class="btn gris" data-mer="fermer">Plus tard</button><button type="button" class="btn vert" data-mer="oui">✓ Oui, activer</button></div>`;
+}
+function majMiseEnRoute(){
+  const z = $("merListe"), e = SMS_ETAT;
+  if (!e || (!DEMO && !e.active)){ $("carteMiseEnRoute").classList.add("cache"); return; }   // SMS coupés : le bandeau l'explique déjà
+  $("carteMiseEnRoute").classList.remove("cache");
+  const r = Object.fromEntries(MER.choix.map(([k]) => [k, merReglage(k)]));
+  z.innerHTML = MER.choix.map(([k, titre, texte]) => {
+    const on = !!r[k].actif, ouvert = !on && MER.ouvert === k;
+    return `<div class="merLigne${on ? " on" : ""}" data-k="${k}"><div class="merTete"><div class="merTxt"><b>${titre}</b><span>${texte(r[k])}</span></div>`
+      + (on ? `<span class="merOk">✓ Activé</span><button type="button" class="merArret" data-mer="non" aria-label="Arrêter : ${titre}">Arrêter</button>`
+        : ouvert ? "" : `<button type="button" class="btn principal" data-mer="voir" aria-label="Activer : ${titre}">Activer</button>`)
+      + `</div>${ouvert ? merDetail(k, r[k]) : ""}</div>`;
+  }).join("");
+  // Avis : le message et le prix suivent le lien collé (un lien long peut compter pour 2 SMS)
+  if ($("merLien")) $("merLien").oninput = ()=>{ $("merApercu").innerHTML = merApercu("avis", {...merReglage("avis"), lien:$("merLien").value.trim()}); };
+  for (const b of z.querySelectorAll("[data-mer]")) b.onclick = ()=>{
+    const k = b.closest(".merLigne").dataset.k, a = b.dataset.mer;
+    if (a === "voir" || a === "fermer"){ MER.ouvert = a === "voir" ? k : null; message("msgMer", ""); majMiseEnRoute(); merFocus(k); return; }
+    if (MER.occupe) return;   // un seul réglage à la fois : chaque enregistrement renvoie tous les réglages SMS
+    MER.occupe = true;
+    for (const x of z.querySelectorAll("[data-mer]")) x.disabled = true;
+    merRegler(k, a === "oui").finally(()=>{ MER.occupe = false; for (const x of z.querySelectorAll("[data-mer]")) x.disabled = false; });
+  };
+}
+// La liste est redessinée : au clavier, on reste sur la même ligne
+function merFocus(k){ const b = document.querySelector(`#merListe [data-k=${k}] [data-mer]`); if (b) b.focus({preventScroll:true}); }
+async function merRegler(k, actif){
+  const r = merReglage(k), neuf = {...r, actif};
+  if (actif && k === "avis"){
+    neuf.lien = $("merLien").value.trim();
+    if (!neuf.lien) return message("msgMer", "Collez votre lien d'avis Google (il commence par https://).", "err");
+    if (!AVIS_LIEN_OK(neuf.lien)) return message("msgMer", "Le lien doit commencer par https:// et ne pas contenir d'espace.", "err");
+    if (!AVIS_LIEN_GOOGLE(neuf.lien) && !confirm("Ce lien ne ressemble pas à un lien Google. L'utiliser quand même ?")) return;
+  }
+  try{ SESSION.commerce = await API.majCommerce(SESSION.commerce.id, {sms:{...(SESSION.commerce.sms || {}), [k]:neuf}}); }
+  catch(e){ return message("msgMer", e.message, "err"); }
+  MER.ouvert = null;
+  // Les réglages détaillés suivent, sans toucher à un texte en cours d'écriture
+  $(MER.choix.find(x => x[0] === k)[3]).checked = actif;
+  if (k === "avis" && actif) $("smsAvisLien").value = neuf.lien;
+  majMiseEnRoute(); merFocus(k); majSmsApercus(); majAvisRattr();
+  message("msgMer", actif ? "✓ C'est activé. Vous pouvez l'arrêter ici à tout moment." : "✓ C'est arrêté : aucun nouveau SMS de ce type. Ceux qui étaient déjà prévus partent quand même.", "ok");
+  if (k === "avis" && actif){
+    // L'envoi d'un coup recharge l'écran : on garde ce qui était en cours d'écriture plus bas
+    const champs = ["smsRelTexte","smsRelJours","smsPresTexte","smsPresJours","smsAvisTexte","smsExp"].map(id => [id, $(id).value]);
+    await proposerAvisRattrapage(false, "msgMer");
+    for (const [id, v] of champs) $(id).value = v;
+    majSmsApercus(); majSmsExpNote();
+  }
 }
 for (const id of ["smsPromo","smsRelTexte","smsPresTexte","smsExp","smsRelJours","smsPresJours"]) $(id).addEventListener("input", majSmsApercus);
 $("smsExp").addEventListener("input", majSmsExpNote);
@@ -2930,7 +3033,7 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
   const avisAvant = !!((SESSION.commerce.sms || {}).avis || {}).actif;
   try{ SESSION.commerce = await API.majCommerce(SESSION.commerce.id, {sms:r}); }
   catch(e){ return message("msgSms", e.message, "err"); }
-  majSmsExpNote(); majSmsApercus(); majAvisRattr();
+  majSmsExpNote(); majSmsApercus(); majAvisRattr(); majMiseEnRoute();
   const avisNouveau = r.avis.actif && !avisAvant;
   if (!aSigner){
     message("msgSms", r.expediteur_demande ? `✓ Enregistré. Nom d'expéditeur « ${r.expediteur_demande} » demandé.` : "✓ Relances enregistrées.", "ok");
@@ -2946,12 +3049,12 @@ $("bSmsEnregistrer").onclick = ()=> occupe($("bSmsEnregistrer"), async ()=>{
 });
 // 17/12/2026 : demande d'avis d'un coup aux clients déjà venus (bouton, et proposé dès que l'avis est activé)
 function majAvisRattr(){ $("smsAvisRattr").classList.toggle("cache", !(((SESSION.commerce.sms || {}).avis || {}).actif)); }
-async function proposerAvisRattrapage(depuisBouton){
+async function proposerAvisRattrapage(depuisBouton, zone = depuisBouton ? "msgAvisRattr" : "msgSms"){
   let r;
   try{ r = await API.smsAvisRattrapage(false); }
   catch(e){ if (depuisBouton) message("msgAvisRattr", e.message, "err"); return; }
   if (!r.nb_clients){ if (depuisBouton) message("msgAvisRattr", "Aucun client à qui l'envoyer pour l'instant : ils l'ont déjà reçue, ou n'ont pas dit oui aux SMS.", "info"); return; }
-  const n = Number(r.visite) || 2, quand = creneauFr(new Date(r.envoye_le)), cible = msg => message(depuisBouton ? "msgAvisRattr" : "msgSms", msg, msg.startsWith("✓") ? "ok" : "err");
+  const n = Number(r.visite) || 2, quand = creneauFr(new Date(r.envoye_le)), cible = msg => message(zone, msg, msg.startsWith("✓") ? "ok" : "err");
   const intro = `⭐ ${pluriel(r.nb_clients, "client")} déjà venu${r.nb_clients > 1 ? "s" : ""} ${n} fois ou plus ${r.nb_clients > 1 ? "n'ont" : "n'a"} pas encore reçu la demande d'avis.`;
   let max = null;
   if (Number(r.cout) > Number(r.solde) + 1e-9){
@@ -2965,8 +3068,8 @@ async function proposerAvisRattrapage(depuisBouton){
   try{
     const f = await API.smsAvisRattrapage(true, max);
     try{ await afficherSms(); }catch(_){}   // historique et porte-monnaie à jour (efface les messages : on écrit après)
-    message(depuisBouton ? "msgAvisRattr" : "msgSms", `✓ Demande d'avis ${DEMO ? "enregistrée (démo : rien n'est vraiment envoyé)" : "prête"} pour ${pluriel(f.nb_clients, "client")}, envoi ${quand}.`, "ok");
-  }catch(e){ message(depuisBouton ? "msgAvisRattr" : "msgSms", e.message, "err"); }
+    message(zone, `✓ Demande d'avis ${DEMO ? "enregistrée (démo : rien n'est vraiment envoyé)" : "prête"} pour ${pluriel(f.nb_clients, "client")}, envoi ${quand}.`, "ok");
+  }catch(e){ message(zone, e.message, "err"); }
 }
 $("bAvisRattr").onclick = ()=> occupe($("bAvisRattr"), () => proposerAvisRattrapage(true));
 // Lettres d'autorisation déjà signées par ce commerce (pour ne pas la redemander)
@@ -4643,6 +4746,7 @@ function etapesTuto(){
     // --- Les boutons du haut ---
     {cible:"bListe", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
     {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
+    {ecran:S, cible:"carteMiseEnRoute", titre:"La mise en route 🚀", texte:"Trois boutons pour faire revenir vos clients : relancer les absents, prévenir ceux qui y sont presque, demander un avis Google. Vous voyez le message et le prix avant de dire oui."},
     {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
     {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
     {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite (et d'un coup aux clients déjà venus). Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
