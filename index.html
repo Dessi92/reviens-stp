@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="129">
+<meta name="app-version" content="130">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -236,8 +236,15 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   #tuto .tVoix{border:2px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:9px 14px;margin-top:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
   #tuto .tVoix.on{background:var(--accent);color:#fff}
   #tuto .tPied{display:flex;align-items:center;gap:8px;margin-top:14px}
-  #tuto .tPied .n{flex:1;color:var(--doux);font-size:14px}
   #tuto .tPied button{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer}
+  #tuto .tPied .n{background:var(--fond2,#efe6da);color:var(--texte);margin-right:auto;white-space:nowrap}
+  #tuto .tPied .n:disabled{background:none;color:var(--doux);font-weight:400;padding-left:0;opacity:1;cursor:default}
+  #tuto .tListe{list-style:none;margin:8px 0 0;padding:0;max-height:max(96px,min(50vh,420px,100vh - 250px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--bord);border-bottom:1px solid var(--bord)}
+  #tuto .tListe button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bord);background:none;color:var(--texte);font:inherit;font-size:16px;padding:12px 8px;cursor:pointer}
+  #tuto .tListe li:last-child button{border-bottom:0}
+  #tuto .tListe button[aria-current]{background:var(--vertclair);font-weight:700}
+  #tuto .tListe button:focus-visible{outline-offset:-3px}
+  @media (max-width:385px){ #tuto .tPied{gap:6px} #tuto .tPied button{padding-left:9px;padding-right:9px;font-size:14px;white-space:nowrap} }
   #tuto .tPasser{background:transparent;color:var(--doux);text-decoration:underline}
   #tuto .tPrec{background:var(--fond2,#efe6da);color:var(--texte)}
   #tuto .tSuiv{background:var(--accent);color:#fff}
@@ -672,7 +679,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
 <div id="tutoFond" class="fond cache" role="dialog" aria-modal="true" aria-labelledby="tutoTitre">
   <div class="boite">
     <h2 id="tutoTitre" style="margin-top:4px">👋 Bienvenue !</h2>
-    <p style="font-size:17px">Voulez-vous une visite rapide de l'application ? Elle dure <b>1 minute</b>.</p>
+    <p style="font-size:17px">Voulez-vous une visite rapide de l'application ? Elle dure <b>quelques minutes</b>.</p>
     <div class="ligne">
       <button class="btn gris" id="bTutoPasser">Passer</button>
       <button class="btn principal" id="bTutoFaire">Faire le tutoriel</button>
@@ -686,9 +693,10 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <div class="tBulle">
     <h3 id="tTitre"></h3>
     <p id="tTexte"></p>
+    <ol class="tListe cache" id="tEtapes" aria-label="Toutes les étapes"></ol>
     <button type="button" class="tVoix cache" id="tVoix">🔊 Écouter</button>
     <div class="tPied">
-      <span class="n" id="tNum"></span>
+      <button type="button" class="n" id="tNum" aria-expanded="false" aria-controls="tEtapes"></button>
       <button class="tPasser" id="tPasser">Passer</button>
       <button class="tPrec" id="tPrec">‹</button>
       <button class="tSuiv" id="tSuiv">Suivant ›</button>
@@ -1145,7 +1153,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note cache" id="zoneErreur" style="text-align:center">Erreur ? <a class="lien" id="bRetirer">Annuler ces points</a></p>
     <p class="tel" id="cTel"></p>
     <div class="histo" id="cHisto"></div>
-    <p class="note"><span id="cAccord"></span> · <a class="lien" id="bAccord">modifier</a></p>
+    <p class="note"><span id="cAccordSms"></span> · <a class="lien" id="bAccord">modifier</a></p>
     <p class="note"><a class="lien" id="bRenommer">Modifier le nom</a> · <a class="lien" id="bEmailClient">E-mail</a> · <a class="lien" id="bSupprimer">Supprimer ce client</a></p>
   </div>
 </main>
@@ -4412,7 +4420,7 @@ async function ouvrirClient(c, ajoute = false){
     $("cReste").textContent = `Encore ${reste} points (${pluriel(passages,"passage")}) pour ${palierRoue() ? "la roue des " + r.seuil + " points" : "-" + r.remise + " %"}`;
   }
   afficherBons(c);
-  $("cAccord").textContent = c.accord_sms ? `✅ Accepte les SMS (depuis le ${jourFr(c.accord_sms_le)})` : "❌ N'a pas accepté les SMS";
+  $("cAccordSms").textContent = c.accord_sms ? `✅ Accepte les SMS (depuis le ${jourFr(c.accord_sms_le)})` : "❌ N'a pas accepté les SMS";
   $("blocClient").classList.remove("cache");
   try{ window.scrollTo(0, 0); }catch(e){}
   try{
@@ -4738,39 +4746,39 @@ function etapesTuto(){
   const e = [
     // --- En caisse ---
     {ecran:"ecranAccueil", cible:"tel", voix:"numero", titre:"Le numéro du client", texte:"En caisse, demandez son numéro de téléphone et tapez-le ici. Pas de carte à sortir, rien à installer pour le client."},
-    {ecran:"ecranAccueil", cible:"tel", titre:"Le prénom proposé 👤", texte:"Dès 6 chiffres, si le client est déjà connu, son prénom apparaît au-dessus du clavier (jamais son numéro). Touchez-le pour aller plus vite, ou continuez à taper."},
-    {ecran:"ecranAccueil", cible:"bChercher", titre:"Valider", texte:`Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, et s'il accepte de recevoir vos SMS (on ne coche jamais à sa place).${bonus ? ` Il gagne ${bonus} points offerts s'il accepte.` : ""} Sa carte est créée avec ses premiers points.`},
-    {ecran:"ecranAccueil", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Un gros panier ? Le petit bouton juste dessous donne plus de points (si vous l'avez activé). Une erreur ? « Annuler ces points ». ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`}`},
+    {ecran:"ecranAccueil", cible:"tel", voix:"prenom", titre:"Le prénom proposé 👤", texte:"Dès 6 chiffres, si le client est déjà connu, son prénom apparaît au-dessus du clavier (jamais son numéro). Touchez-le pour aller plus vite, ou continuez à taper."},
+    {ecran:"ecranAccueil", cible:"bChercher", voix:"valider", titre:"Valider", texte:`Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, et s'il accepte de recevoir vos SMS (on ne coche jamais à sa place).${bonus ? ` Il gagne ${bonus} points offerts s'il accepte.` : ""} Sa carte est créée avec ses premiers points.`},
+    {ecran:"ecranAccueil", voix:"client-connu", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Un gros panier ? Le petit bouton juste dessous donne plus de points (si vous l'avez activé). Une erreur ? « Annuler ces points ». ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`}`},
   ];
-  if (roue) e.push({ecran:"ecranAccueil", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois."});
+  if (roue) e.push({ecran:"ecranAccueil", voix:"roue", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois."});
   e.push(
-    {ecran:"ecranAccueil", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez comme d'habitude : les points sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient."},
-    {ecran:"ecranAccueil", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Votre rang est dans Réglages → Mon classement."},
+    {ecran:"ecranAccueil", voix:"sans-internet", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez à donner des points : ils sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient. Seules les récompenses attendent le retour d'internet."},
+    {ecran:"ecranAccueil", voix:"classement", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Votre rang est dans Réglages → Mon classement."},
     // --- Les boutons du haut ---
-    {cible:"bListe", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
-    {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
+    {cible:"bListe", voix:"mes-clients", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
+    {cible:"bSms", voix:"sms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
     {ecran:S, cible:"carteMiseEnRoute", voix:"mise-en-route", titre:"La mise en route 🚀", texte:"Trois boutons pour faire revenir vos clients : relancer les absents, prévenir ceux qui y sont presque, demander un avis Google. Vous voyez le message et le prix avant de dire oui."},
-    {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
-    {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
-    {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite (et d'un coup aux clients déjà venus). Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
-    {cible:"bCloche", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois, messages de Reviens STP : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
-    {cible:"bSupport", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
-    {ecran:"ecranAccueil", cible:"bReglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
+    {ecran:S, cible:"carteSmsRech", voix:"porte-monnaie", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste, quand vous voulez."},
+    {ecran:S, cible:"carteSmsPromo", voix:"promo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
+    {ecran:S, cible:"carteSmsAuto", voix:"sms-auto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite (et d'un coup aux clients déjà venus). Cochez ce que vous voulez, écrivez votre texte et enregistrez, c'est tout."},
+    {cible:"bCloche", voix:"nouvelles", titre:"Vos nouvelles 🔔", texte:"Nouveau rang, SMS gagnés, bilan du mois, messages de Reviens STP : tout arrive sous la cloche 🔔, en haut. Vos clients ne voient rien : touchez-la quand vous avez un moment."},
+    {cible:"bSupport", voix:"support", titre:"Support 💬", texte:"Une question, un souci ? Écrivez-nous ici : on vous répond directement dans l'application."},
+    {ecran:"ecranAccueil", cible:"bReglages", voix:"reglages", titre:"Réglages ⚙️", texte:"Tout se personnalise ici. Allons-y !"},
     // --- Réglages ---
-    {ecran:R, cible:"#ecranReglages .etape", titre:"Votre programme", texte:"Points gagnés à chaque passage, palier à atteindre, pourcentage de réduction, et en option un bonus pour les gros paniers : tout se règle comme vous voulez, à tout moment."},
-    {ecran:R, cible:"rThemes", titre:"Vos thèmes 🎨", texte:"Choisissez le décor et les couleurs qui ressemblent à votre commerce : boulangerie, pizzeria, charcuterie… Un thème sur mesure, avec votre logo et vos couleurs, est possible sur demande."},
-    {ecran:R, cible:"carteSaisie", titre:"Saisie du numéro ⌨️", texte:"Ici, vous pouvez couper (ou remettre) le prénom proposé pendant la saisie, pour cette tablette."},
-    roue ? {ecran:R, cible:"carteRoue", titre:"Votre roue de la fortune 🎡", texte:"Vous choisissez tout : le texte des cadeaux, leurs chances de tomber, et tous les combien de passages la roue apparaît. Le règlement du jeu est prêt à imprimer."}
-         : {ecran:R, titre:"La roue de la fortune 🎡", texte:"En option : tous les X passages, le client en caisse fait tourner une roue et gagne un cadeau. Vous choisissez entièrement les cadeaux, leurs chances et la fréquence. Pour l'activer, écrivez-nous au support 💬."},
-    {ecran:R, cible:"carteParrain", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts en plus. Vous gagnez 125 SMS au 1er commerce présenté, 250 SMS au 2e, et 1 mois offert au 3e."},
-    {ecran:R, cible:"carteClassement", titre:"Mon classement 🏆", texte:"Votre rang, le nombre de clients qu'il vous manque pour le suivant, et les SMS offerts à chaque rang."},
-    {ecran:R, cible:"carteBilan", titre:"Mon bilan 📊", texte:"Vos passages et vos nouveaux clients : aujourd'hui, sur 7 jours, 30 jours, 6 mois. Vous pouvez aussi afficher un bouton « 🌙 Fermer la journée » sur l'accueil."},
-    {ecran:R, cible:"carteDonnees", titre:"Mes données 💾", texte:"Votre liste de clients vous appartient : vous pouvez la télécharger à tout moment."},
-    {ecran:R, cible:"carteCompte", titre:"Mon compte 👤", texte:"Votre contrat, le téléphone du commerce, votre identifiant, votre mot de passe et votre e-mail."});
+    {ecran:R, cible:"#ecranReglages .etape", voix:"programme", titre:"Votre programme", texte:"Points gagnés à chaque passage, palier à atteindre, pourcentage de réduction, et en option un bonus pour les gros paniers : tout se règle comme vous voulez, à tout moment."},
+    {ecran:R, cible:"rThemes", voix:"themes", titre:"Vos thèmes 🎨", texte:"Choisissez le décor et les couleurs qui ressemblent à votre commerce : boulangerie, pizzeria, charcuterie… Un thème sur mesure, avec votre logo et vos couleurs, est possible sur demande."},
+    {ecran:R, cible:"carteSaisie", voix:"saisie", titre:"Saisie du numéro ⌨️", texte:"Ici, vous pouvez couper (ou remettre) le prénom proposé pendant la saisie, pour cette tablette."},
+    roue ? {ecran:R, cible:"carteRoue", voix:"roue-reglages", titre:"Votre roue de la fortune 🎡", texte:"Vous choisissez tout : le texte des cadeaux, leurs chances de tomber, et tous les combien de passages la roue apparaît. Le règlement du jeu est prêt à imprimer."}
+         : {ecran:R, voix:"roue-option", titre:"La roue de la fortune 🎡", texte:"En option : tous les X passages, le client en caisse fait tourner une roue et gagne un cadeau. Vous choisissez entièrement les cadeaux, leurs chances et la fréquence. Pour l'activer, écrivez-nous au support 💬."},
+    {ecran:R, cible:"carteParrain", voix:"parrainage", titre:"Parrainage 🤝", texte:"Présentez Reviens STP à un commerçant que vous connaissez : il reçoit 125 SMS offerts en plus. Dès qu'il a payé sa première facture, vous gagnez aussi : 125 SMS au 1er commerce, 250 SMS au 2e, et 1 mois offert au 3e."},
+    {ecran:R, cible:"carteClassement", voix:"mon-classement", titre:"Mon classement 🏆", texte:"Votre rang, le nombre de clients qu'il vous manque pour le suivant, et les SMS offerts à chaque rang."},
+    {ecran:R, cible:"carteBilan", voix:"bilan", titre:"Mon bilan 📊", texte:"Vos passages et vos nouveaux clients : aujourd'hui, sur 7 jours, 30 jours, 6 mois. Vous pouvez aussi afficher un bouton « 🌙 Fermer la journée » sur l'accueil."},
+    {ecran:R, cible:"carteDonnees", voix:"mes-donnees", titre:"Mes données 💾", texte:"Votre liste de clients vous appartient : vous pouvez la télécharger à tout moment."},
+    {ecran:R, cible:"carteCompte", voix:"mon-compte", titre:"Mon compte 👤", texte:"Votre contrat, le téléphone du commerce, votre identifiant, votre mot de passe et votre e-mail."});
   e.forEach((x, i)=> x.titre = `${i + 1}. ${x.titre}`);
-  return [{voix:"bienvenue", titre:"Bienvenue 👋", texte:"En 2 minutes, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
+  return [{voix:"bienvenue", titre:"Bienvenue 👋", texte:"En quelques minutes, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
     ...e,
-    {titre:"C'est parti ! 🎉", texte:"Tapez le numéro de votre premier client. Vous pourrez revoir ce tutoriel dans ⚙️ Réglages, tout en bas."}];
+    {voix:"fin", titre:"C'est parti ! 🎉", texte:"Tapez le numéro de votre premier client. Vous pourrez revoir ce tutoriel dans ⚙️ Réglages, tout en bas."}];
 }
 let TUTO = null;
 function proposerTuto(){ $("tutoFond").classList.remove("cache"); $("bTutoFaire").focus(); }
@@ -4778,19 +4786,22 @@ $("bTutoPasser").onclick = ()=>{ $("tutoFond").classList.add("cache"); focusTel(
 $("bTutoFaire").onclick = ()=>{ $("tutoFond").classList.add("cache"); lancerTuto(); };
 $("bRevoirTuto").onclick = ()=> lancerTuto();
 function lancerTuto(){ TUTO = {etapes:etapesTuto(), i:0}; $("tuto").classList.remove("cache"); montrerEtape(); }
-// Voix du tutoriel (v129, essai) : un petit son par étape (dossier sons/), seulement dans la démo pour l'instant.
+// Essai en démo seulement (liste des étapes et voix) tant que Dessi n'a pas validé ; pour ouvrir à tous : mettre true
+let TUTO_ESSAI = DEMO;
+// Voix du tutoriel (v129) : un petit son par étape (dossier sons/).
 // Jamais tout seul : il faut toucher « 🔊 Écouter ». Ensuite la voix suit les étapes, jusqu'à « Couper » ou la fin.
 const VOIX = {son:null, active:false, etape:null, finie:false};
 function voixCouper(){ VOIX.active = false; VOIX.etape = null; if (VOIX.son) VOIX.son.pause(); }
 function voixBouton(e, texte){
-  $("tVoix").classList.toggle("cache", !(DEMO && e && e.voix));
   const joue = VOIX.active && !VOIX.finie;
+  $("tVoix").classList.toggle("cache", !(TUTO_ESSAI && e && e.voix) || (!joue && !$("tEtapes").classList.contains("cache")));   // liste ouverte : reste seulement pour couper une voix en cours
   $("tVoix").classList.toggle("on", joue);
   $("tVoix").textContent = texte || (joue ? "🔇 Couper la voix" : VOIX.active ? "🔊 Réécouter" : "🔊 Écouter");
 }
 function voixLire(e){
   VOIX.etape = e; VOIX.finie = false;
-  if (!VOIX.son){ VOIX.son = new Audio(); VOIX.son.onended = ()=>{ VOIX.finie = true; if (TUTO) voixBouton(TUTO.etapes[TUTO.i]); }; }   // un seul lecteur : l'iPhone n'autorise que celui lancé par un appui
+  if (!VOIX.son){ VOIX.son = new Audio(); VOIX.son.onended = ()=>{ VOIX.finie = true; if (TUTO) voixBouton(TUTO.etapes[TUTO.i]); };
+    VOIX.son.onerror = ()=>{ if (!VOIX.active) return; voixCouper(); if (TUTO) voixBouton(TUTO.etapes[TUTO.i], "🔊 Son indisponible, réessayer"); }; }   // un seul lecteur : l'iPhone n'autorise que celui lancé par un appui
   VOIX.son.src = `sons/tuto-${e.voix}.mp3`;
   const p = VOIX.son.play();
   if (p) p.catch(err => { if (err.name === "AbortError" || VOIX.etape !== e) return; voixCouper(); voixBouton(e, "🔊 Son indisponible, réessayer"); });
@@ -4815,8 +4826,11 @@ function finirTuto(){
 function montrerEtape(){
   const t = TUTO, e = t.etapes[t.i], n = t.etapes.length;
   if (e.ecran && $(e.ecran).classList.contains("cache")) montrer(e.ecran);
+  $("tEtapes").classList.add("cache"); $("tTexte").classList.remove("cache");
   $("tTitre").textContent = e.titre; $("tTexte").textContent = e.texte; voixEtape(e);
-  $("tNum").textContent = `${t.i + 1} / ${n}`;
+  $("tNum").setAttribute("aria-expanded", "false"); $("tNum").setAttribute("aria-label", `${tutoNumero()} : voir toutes les étapes`);
+  $("tNum").textContent = TUTO_ESSAI ? tutoNumero() + " ▾" : `${t.i + 1} / ${n}`;
+  $("tNum").disabled = !TUTO_ESSAI; if (!TUTO_ESSAI) $("tNum").removeAttribute("aria-label");
   $("tPrec").classList.toggle("cache", t.i === 0);
   $("tPasser").classList.toggle("cache", t.i === n - 1);
   $("tSuiv").textContent = t.i === n - 1 ? "Terminer" : "Suivant ›";
@@ -4826,7 +4840,7 @@ function montrerEtape(){
   if (cible && !cible.getClientRects().length) cible = null;   // élément caché (ex. badge du classement pas encore chargé) : bulle au centre
   trou.classList.toggle("vide", !cible); voile.classList.toggle("plein", !cible);
   t.cible = cible || null; t.lim = null;
-  const placer = ()=>{
+  const placer = t.placer = ()=>{
     if (!cible){ bulle.style.top = "50%"; bulle.style.transform = "translate(-50%,-50%)"; t.lim = [scrollY, scrollY]; return; }
     const r = cible.getBoundingClientRect(), m = 6;
     majTrou();
@@ -4865,6 +4879,19 @@ function montrerEtape(){
   }
   $("tSuiv").focus();
 }
+// Liste des étapes (v130) : toucher « 3 / 27 » l'ouvre, toucher une étape y va directement
+const tutoNumero = ()=>{ const m = TUTO.etapes[TUTO.i].titre.match(/^(\d+)\. /); return m ? `${m[1]} / ${TUTO.etapes.length - 2}` : "Étapes"; };   // même numéro que le titre
+function tutoListe(){
+  const t = TUTO; if (!t || !TUTO_ESSAI) return;
+  if (!$("tEtapes").classList.contains("cache")) return montrerEtape();   // déjà ouverte : on la referme
+  $("tEtapes").innerHTML = t.etapes.map((e, i) => `<li><button type="button" data-i="${i}"${i === t.i ? ' aria-current="step"' : ""}>${echapper(e.titre)}</button></li>`).join("");
+  for (const b of $("tEtapes").querySelectorAll("button")) b.onclick = ()=>{ t.i = Number(b.dataset.i); montrerEtape(); };
+  $("tEtapes").classList.remove("cache"); $("tTexte").classList.add("cache"); voixBouton(t.etapes[t.i]);
+  $("tNum").setAttribute("aria-expanded", "true"); $("tNum").textContent = tutoNumero() + " ▴";
+  t.placer();
+  const ici = $("tEtapes").querySelector("[aria-current]"); $("tEtapes").scrollTop = ici.offsetTop - $("tEtapes").offsetTop - 60; ici.focus({preventScroll:true});
+}
+$("tNum").onclick = tutoListe;
 // Le trou suit la zone éclairée quand on fait défiler la page
 function majTrou(){
   const c = TUTO && TUTO.cible; if (!c) return;
@@ -4881,7 +4908,7 @@ addEventListener("scroll", ()=>{ if (TUTO) garderDansZone(); }, {passive:true});
 $("tSuiv").onclick = ()=>{ if (!TUTO) return; if (TUTO.i >= TUTO.etapes.length - 1) return finirTuto(); TUTO.i++; montrerEtape(); };
 $("tPrec").onclick = ()=>{ if (!TUTO || TUTO.i === 0) return; TUTO.i--; montrerEtape(); };
 $("tPasser").onclick = finirTuto;
-addEventListener("resize", ()=>{ if (TUTO) montrerEtape(); });
+addEventListener("resize", ()=>{ if (TUTO) $("tEtapes").classList.contains("cache") ? montrerEtape() : TUTO.placer(); });
 // Clavier (v127) : Entrée ou Espace ouvre une ligne de tableau ; Tab reste dans la fenêtre ouverte (jamais derrière)
 addEventListener("keydown", e=>{
   if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr.clic, th[data-tri]")){ e.preventDefault(); e.target.click(); return; }
@@ -4894,7 +4921,7 @@ addEventListener("keydown", e=>{
   const ici = document.activeElement, dedans = fond.contains(ici);
   if (!dedans || (e.shiftKey ? ici === l[0] : ici === l[l.length-1])){ e.preventDefault(); l[e.shiftKey ? l.length-1 : 0].focus(); }
 });
-addEventListener("keydown", e=>{ if (!TUTO) return; if (e.key === "Escape") finirTuto(); else if (e.key === "ArrowRight") $("tSuiv").click(); else if (e.key === "ArrowLeft") $("tPrec").click(); });
+addEventListener("keydown", e=>{ if (!TUTO) return; if (e.key === "Escape") $("tEtapes").classList.contains("cache") ? finirTuto() : montrerEtape(); else if (e.key === "ArrowRight") $("tSuiv").click(); else if (e.key === "ArrowLeft") $("tPrec").click(); });
 
 function lireReglages(){
   const n = id => Number(String($(id).value).replace(",", "."));
