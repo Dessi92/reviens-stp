@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="128">
+<meta name="app-version" content="129">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -233,6 +233,8 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   #tuto .tBulle{position:fixed;left:50%;transform:translateX(-50%);width:min(92vw,380px);background:var(--carte);color:var(--texte);border-radius:16px;padding:16px;box-shadow:0 10px 36px rgba(0,0,0,.4)}
   #tuto .tBulle h3{margin:0 0 6px;font-size:19px}
   #tuto .tBulle p{margin:0;font-size:16px;line-height:1.45}
+  #tuto .tVoix{border:2px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:9px 14px;margin-top:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  #tuto .tVoix.on{background:var(--accent);color:#fff}
   #tuto .tPied{display:flex;align-items:center;gap:8px;margin-top:14px}
   #tuto .tPied .n{flex:1;color:var(--doux);font-size:14px}
   #tuto .tPied button{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer}
@@ -684,6 +686,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <div class="tBulle">
     <h3 id="tTitre"></h3>
     <p id="tTexte"></p>
+    <button type="button" class="tVoix cache" id="tVoix">🔊 Écouter</button>
     <div class="tPied">
       <span class="n" id="tNum"></span>
       <button class="tPasser" id="tPasser">Passer</button>
@@ -4734,7 +4737,7 @@ function etapesTuto(){
   const bonus = Number(c.bonus_accord_sms) || 0;
   const e = [
     // --- En caisse ---
-    {ecran:"ecranAccueil", cible:"tel", titre:"Le numéro du client", texte:"En caisse, demandez son numéro de téléphone et tapez-le ici. Pas de carte à sortir, rien à installer pour le client."},
+    {ecran:"ecranAccueil", cible:"tel", voix:"numero", titre:"Le numéro du client", texte:"En caisse, demandez son numéro de téléphone et tapez-le ici. Pas de carte à sortir, rien à installer pour le client."},
     {ecran:"ecranAccueil", cible:"tel", titre:"Le prénom proposé 👤", texte:"Dès 6 chiffres, si le client est déjà connu, son prénom apparaît au-dessus du clavier (jamais son numéro). Touchez-le pour aller plus vite, ou continuez à taper."},
     {ecran:"ecranAccueil", cible:"bChercher", titre:"Valider", texte:`Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, et s'il accepte de recevoir vos SMS (on ne coche jamais à sa place).${bonus ? ` Il gagne ${bonus} points offerts s'il accepte.` : ""} Sa carte est créée avec ses premiers points.`},
     {ecran:"ecranAccueil", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Un gros panier ? Le petit bouton juste dessous donne plus de points (si vous l'avez activé). Une erreur ? « Annuler ces points ». ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`}`},
@@ -4746,7 +4749,7 @@ function etapesTuto(){
     // --- Les boutons du haut ---
     {cible:"bListe", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
     {cible:"bSms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
-    {ecran:S, cible:"carteMiseEnRoute", titre:"La mise en route 🚀", texte:"Trois boutons pour faire revenir vos clients : relancer les absents, prévenir ceux qui y sont presque, demander un avis Google. Vous voyez le message et le prix avant de dire oui."},
+    {ecran:S, cible:"carteMiseEnRoute", voix:"mise-en-route", titre:"La mise en route 🚀", texte:"Trois boutons pour faire revenir vos clients : relancer les absents, prévenir ceux qui y sont presque, demander un avis Google. Vous voyez le message et le prix avant de dire oui."},
     {ecran:S, cible:"carteSmsRech", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste : vous ne payez que ce que vous envoyez."},
     {ecran:S, cible:"carteSmsPromo", titre:"Envoyer une promo 📣", texte:"Écrivez votre message, choisissez à qui l'envoyer (tous, les absents, les fidèles, les nouveaux…), vérifiez et envoyez. Seuls les clients qui ont accepté les SMS le reçoivent."},
     {ecran:S, cible:"carteSmsAuto", titre:"Les SMS automatiques 🤖", texte:"L'application travaille pour vous : elle relance les clients qui ne viennent plus, prévient ceux qui approchent de leur récompense, et peut demander un avis Google ⭐ après une visite (et d'un coup aux clients déjà venus). Cochez ce que vous voulez, écrivez votre texte, c'est tout."},
@@ -4765,7 +4768,7 @@ function etapesTuto(){
     {ecran:R, cible:"carteDonnees", titre:"Mes données 💾", texte:"Votre liste de clients vous appartient : vous pouvez la télécharger à tout moment."},
     {ecran:R, cible:"carteCompte", titre:"Mon compte 👤", texte:"Votre contrat, le téléphone du commerce, votre identifiant, votre mot de passe et votre e-mail."});
   e.forEach((x, i)=> x.titre = `${i + 1}. ${x.titre}`);
-  return [{titre:"Bienvenue 👋", texte:"En 2 minutes, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
+  return [{voix:"bienvenue", titre:"Bienvenue 👋", texte:"En 2 minutes, voici comment fidéliser vos clients avec Reviens STP, et tout ce que vous pouvez personnaliser. Touchez « Suivant »."},
     ...e,
     {titre:"C'est parti ! 🎉", texte:"Tapez le numéro de votre premier client. Vous pourrez revoir ce tutoriel dans ⚙️ Réglages, tout en bas."}];
 }
@@ -4775,15 +4778,44 @@ $("bTutoPasser").onclick = ()=>{ $("tutoFond").classList.add("cache"); focusTel(
 $("bTutoFaire").onclick = ()=>{ $("tutoFond").classList.add("cache"); lancerTuto(); };
 $("bRevoirTuto").onclick = ()=> lancerTuto();
 function lancerTuto(){ TUTO = {etapes:etapesTuto(), i:0}; $("tuto").classList.remove("cache"); montrerEtape(); }
+// Voix du tutoriel (v129, essai) : un petit son par étape (dossier sons/), seulement dans la démo pour l'instant.
+// Jamais tout seul : il faut toucher « 🔊 Écouter ». Ensuite la voix suit les étapes, jusqu'à « Couper » ou la fin.
+const VOIX = {son:null, active:false, etape:null, finie:false};
+function voixCouper(){ VOIX.active = false; VOIX.etape = null; if (VOIX.son) VOIX.son.pause(); }
+function voixBouton(e, texte){
+  $("tVoix").classList.toggle("cache", !(DEMO && e && e.voix));
+  const joue = VOIX.active && !VOIX.finie;
+  $("tVoix").classList.toggle("on", joue);
+  $("tVoix").textContent = texte || (joue ? "🔇 Couper la voix" : VOIX.active ? "🔊 Réécouter" : "🔊 Écouter");
+}
+function voixLire(e){
+  VOIX.etape = e; VOIX.finie = false;
+  if (!VOIX.son){ VOIX.son = new Audio(); VOIX.son.onended = ()=>{ VOIX.finie = true; if (TUTO) voixBouton(TUTO.etapes[TUTO.i]); }; }   // un seul lecteur : l'iPhone n'autorise que celui lancé par un appui
+  VOIX.son.src = `sons/tuto-${e.voix}.mp3`;
+  const p = VOIX.son.play();
+  if (p) p.catch(err => { if (err.name === "AbortError" || VOIX.etape !== e) return; voixCouper(); voixBouton(e, "🔊 Son indisponible, réessayer"); });
+}
+function voixEtape(e){   // appelé à chaque affichage ; un simple changement de taille d'écran ne relance pas la voix
+  if (VOIX.active && VOIX.etape !== e){ if (VOIX.son) VOIX.son.pause(); VOIX.etape = e; if (e.voix) voixLire(e); }
+  voixBouton(e);
+}
+$("tVoix").onclick = ()=>{
+  if (!TUTO) return;
+  const e = TUTO.etapes[TUTO.i];
+  if (VOIX.active && !VOIX.finie) voixCouper(); else { VOIX.active = true; voixLire(e); }
+  voixBouton(e);
+};
+// Appli quittée ou écran éteint : la voix s'arrête
+document.addEventListener("visibilitychange", ()=>{ if (document.hidden && VOIX.active){ voixCouper(); if (TUTO) voixBouton(TUTO.etapes[TUTO.i]); } });
 function finirTuto(){
-  TUTO = null; $("tuto").classList.add("cache");
+  voixCouper(); TUTO = null; $("tuto").classList.add("cache");
   if ($("ecranAccueil").classList.contains("cache")) montrer("ecranAccueil");
   focusTel();
 }
 function montrerEtape(){
   const t = TUTO, e = t.etapes[t.i], n = t.etapes.length;
   if (e.ecran && $(e.ecran).classList.contains("cache")) montrer(e.ecran);
-  $("tTitre").textContent = e.titre; $("tTexte").textContent = e.texte;
+  $("tTitre").textContent = e.titre; $("tTexte").textContent = e.texte; voixEtape(e);
   $("tNum").textContent = `${t.i + 1} / ${n}`;
   $("tPrec").classList.toggle("cache", t.i === 0);
   $("tPasser").classList.toggle("cache", t.i === n - 1);
@@ -4800,7 +4832,7 @@ function montrerEtape(){
     majTrou();
     bulle.style.transform = "translateX(-50%)";
     const h = bulle.offsetHeight, bas = r.bottom + m + 12, haut = r.top - m - 12 - h;
-    const top = bas + h < innerHeight ? bas : haut > 70 ? haut : Math.max(70, innerHeight - h - 12);
+    const top = Math.max(70, Math.min(innerHeight - h - 12, bas + h < innerHeight ? bas : haut > 70 ? haut : innerHeight));   // la bulle (et « Suivant ») reste toujours dans l'écran
     bulle.style.top = top + "px";
     // Défilement limité à la zone éclairée : on peut seulement la parcourir, pas aller au-delà.
     if (cible.closest("header")){ t.lim = [scrollY, scrollY]; return; }
@@ -4809,15 +4841,28 @@ function montrerEtape(){
     t.lim = B - T <= vis[1] - vis[0] ? [scrollY, scrollY] : [Math.max(0, T - vis[0]), Math.max(0, B - vis[1])];
     garderDansZone();
   };
-  if (cible){
+  // Amène la zone à l'écran. v129 : refait si la page bouge ensuite (données qui arrivent d'internet, même tard)
+  const enTete = cible && cible.closest("header"), lieu = ()=>{ const r = cible.getBoundingClientRect(); return Math.round(r.top + (enTete ? 0 : scrollY)) + "/" + Math.round(r.height); };
+  const cadrer = ()=>{
     const r = cible.getBoundingClientRect();
-    if (r.bottom > innerHeight || r.top < 70){
-      if (r.height > innerHeight * 0.45){ cible.scrollIntoView({block:"start"}); scrollBy(0, -80); }
-      else cible.scrollIntoView({block:"center"});
-    }
-  }
+    if (r.bottom <= innerHeight && r.top >= 70) return;
+    t.lim = null;
+    if (r.height > innerHeight * 0.45){ cible.scrollIntoView({block:"start"}); scrollBy(0, -80); }
+    else cible.scrollIntoView({block:"center"});
+  };
+  if (cible) cadrer();
   requestAnimationFrame(placer);
-  setTimeout(()=>{ if (TUTO && TUTO.etapes[TUTO.i] === e) placer(); }, 450);   // la page peut bouger (chargement du parrainage)
+  clearInterval(t.veille);
+  if (cible){
+    let avant = lieu();
+    t.veille = setInterval(()=>{
+      if (TUTO !== t || t.etapes[t.i] !== e || !cible.isConnected) return clearInterval(t.veille);
+      if (!cible.getClientRects().length) return;
+      const l = lieu(), r = cible.getBoundingClientRect(), dehors = !enTete && (r.top > innerHeight - 20 || r.bottom < 90);
+      if (l === avant && !dehors) return;
+      avant = l; cadrer(); placer();
+    }, 250);
+  }
   $("tSuiv").focus();
 }
 // Le trou suit la zone éclairée quand on fait défiler la page
