@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="131">
+<meta name="app-version" content="132">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -4423,6 +4423,7 @@ async function ouvrirClient(c, ajoute = false){
   $("cAccordSms").textContent = c.accord_sms ? `✅ Accepte les SMS (depuis le ${jourFr(c.accord_sms_le)})` : "❌ N'a pas accepté les SMS";
   $("blocClient").classList.remove("cache");
   try{ window.scrollTo(0, 0); }catch(e){}
+  if (c.exemple){ courant = null; $("cHisto").textContent = ""; message("msgClient", ""); return; }
   try{
     const h = await API.historique(c.id);
     const recent = h.find(m => m.type === "points" && Date.now() - new Date(m.le) < DELAI_DOUBLE);
@@ -4752,6 +4753,7 @@ function etapesTuto(){
     {ecran:"ecranAccueil", cible:"bChercher", voix:"valider", titre:"Valider", texte:`Touchez « Valider ». Nouveau client ? Une fiche s'ouvre : son prénom, et s'il accepte de recevoir vos SMS (on ne coche jamais à sa place).${bonus ? ` Il gagne ${bonus} points offerts s'il accepte.` : ""} Sa carte est créée avec ses premiers points.`},
     {ecran:"ecranAccueil", voix:"client-connu", titre:"Client déjà connu", texte:`Sa carte s'affiche : touchez « +${pts} points ». Un gros panier ? Le petit bouton juste dessous donne plus de points (si vous l'avez activé). Une erreur ? « Annuler ces points ». ${c.palier_roue ? `Au palier (${c.seuil} points), un bouton « Lancer la roue des ${c.seuil} points » apparaît : le client tourne la roue et gagne un cadeau ou une réduction.` : `Au palier (${c.seuil} points), un bouton vert « Réduction faite » apparaît : faites-lui sa remise (${c.remise} %), puis touchez-le.`}`},
   ];
+  if (TUTO_ESSAI) Object.assign(e[3], {cible:"blocClient", exemple:true, texte:`Voici la carte de Sophie (exemple). Touchez « +${pts} points ». Erreur ? « Annuler ». À ${c.seuil} points, « ${c.palier_roue ? "Lancer la roue" : "Réduction faite"} » apparaît.`});   // v132 : on montre la carte d'une cliente d'exemple
   if (roue) e.push({ecran:"ecranAccueil", voix:"roue", titre:"La roue de la fortune 🎡", texte:"De temps en temps, la roue s'affiche pour le client en caisse. Il la lance, et son cadeau est noté sur sa fiche jusqu'à la fin du mois."});
   e.push(
     {ecran:"ecranAccueil", voix:"sans-internet", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez à donner des points : ils sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient. Seules les récompenses attendent le retour d'internet."},
@@ -4822,7 +4824,14 @@ $("tVoix").onclick = ()=>{
 };
 // Appli quittée ou écran éteint : la voix s'arrête
 document.addEventListener("visibilitychange", ()=>{ if (document.hidden && VOIX.active){ voixCouper(); if (TUTO) voixBouton(TUTO.etapes[TUTO.i]); } });
+// Étape « Client déjà connu » : une cliente inventée, jamais envoyée à la base (« courant » reste vide, donc aucun bouton n'agit)
+function tutoExemple(montre){
+  if (montre){ const c = SESSION.commerce; ouvrirClient({exemple:true, nom:"Sophie", telephone:"0600000000", points:Math.min(c.points_par_passage * 4, Math.max(0, c.seuil - c.points_par_passage)), visites:4, recompenses:0}); TUTO.exemple = true; }
+  else if (TUTO.exemple){ TUTO.exemple = false; $("blocClient").classList.add("cache"); }
+  majPave();   // tout de suite : l'étape suivante doit trouver le clavier déjà réaffiché
+}
 function finirTuto(){
+  tutoExemple(false);
   voixCouper(); TUTO = null; $("tuto").classList.add("cache");
   if ($("ecranAccueil").classList.contains("cache")) montrer("ecranAccueil");
   focusTel();
@@ -4830,6 +4839,7 @@ function finirTuto(){
 function montrerEtape(){
   const t = TUTO, e = t.etapes[t.i], n = t.etapes.length;
   if (e.ecran && $(e.ecran).classList.contains("cache")) montrer(e.ecran);
+  tutoExemple(e.exemple);
   $("tEtapes").classList.add("cache"); $("tTexte").classList.remove("cache");
   $("tTitre").textContent = e.titre; $("tTexte").textContent = e.texte; voixEtape(e);
   $("tNum").setAttribute("aria-expanded", "false"); $("tNum").setAttribute("aria-label", `${tutoNumero()} : voir toutes les étapes`);
