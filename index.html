@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="130">
+<meta name="app-version" content="131">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -4625,7 +4625,9 @@ function filtrerListe(){
       <td class="n">${parMoisFr(c)}</td>
       <td class="n">${dateCourte(c.derniere_visite)}</td>
       <td class="n"><button class="poubelle" data-suppr="${c.id}" title="Supprimer ce client">🗑</button></td></tr>`).join("")
-    || `<tr><td colspan="5" class="note">Aucun client.</td></tr>`;
+    || (TUTO && TUTO_ESSAI && !LISTE.length   // nouveau commerce dans le tutoriel : des exemples plutôt qu'une liste vide
+      ? [["Sophie", 80, 4, "aujourd'hui"], ["Karim", 50, 2, "hier"], ["Julie", 10, 1, "lundi"]].map(x => `<tr><td><b>${x[0]}</b><span style="color:var(--doux)">exemple</span></td>${x.slice(1).map(v => `<td class="n">${v}</td>`).join("")}<td></td></tr>`).join("")
+      : `<tr><td colspan="5" class="note">Aucun client.</td></tr>`);
   for (const b of $("tListe").querySelectorAll("button[data-suppr]")) b.onclick = async (ev)=>{
     ev.stopPropagation();
     const c = LISTE.find(x=>x.id==b.dataset.suppr);
@@ -4755,7 +4757,9 @@ function etapesTuto(){
     {ecran:"ecranAccueil", voix:"sans-internet", titre:"Même sans internet 📶", texte:"La connexion coupe ? Continuez à donner des points : ils sont gardés sur la tablette et envoyés tout seuls dès qu'internet revient. Seules les récompenses attendent le retour d'internet."},
     {ecran:"ecranAccueil", voix:"classement", titre:"Votre classement 🏆", texte:"Plus vous avez de clients, plus vous montez de rang : de Bois à Mythique. À chaque nouveau rang, des SMS vous sont offerts. Votre rang est dans Réglages → Mon classement."},
     // --- Les boutons du haut ---
-    {cible:"bListe", voix:"mes-clients", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
+    TUTO_ESSAI   // v131 : on montre la vraie liste, pas seulement le bouton
+      ? {ecran:"ecranListe", cible:"#ecranListe .tableau", voix:"mes-clients", titre:"Mes clients 👥", texte:"Le bouton 👥, en haut, ouvre cette liste : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."}
+      : {cible:"bListe", voix:"mes-clients", titre:"Mes clients 👥", texte:"La liste de vos clients : points, passages par mois, dernière visite. Touchez un titre de colonne pour les classer."},
     {cible:"bSms", voix:"sms", titre:"SMS 📱", texte:"Tout ce qui concerne les SMS à vos clients. Allons voir !"},
     {ecran:S, cible:"carteMiseEnRoute", voix:"mise-en-route", titre:"La mise en route 🚀", texte:"Trois boutons pour faire revenir vos clients : relancer les absents, prévenir ceux qui y sont presque, demander un avis Google. Vous voyez le message et le prix avant de dire oui."},
     {ecran:S, cible:"carteSmsRech", voix:"porte-monnaie", titre:"Le porte-monnaie SMS 💳", texte:"Vos SMS offerts arrivent ici. Quand il n'y en a plus, rechargez en un geste, quand vous voulez."},
