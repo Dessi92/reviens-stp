@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#9b2c2c">
-<meta name="app-version" content="126">
+<meta name="app-version" content="127">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reviens STP">
 <link rel="manifest" href="manifest.json">
@@ -62,6 +62,9 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   @media (min-width:700px){ .pave button{height:74px;font-size:32px} }
   input:focus{outline:none;border-color:var(--accent)}
   .case{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:14px;cursor:pointer}
+  /* Clavier (v127) : repère bien visible sur ce qui est sélectionné, jamais au doigt */
+  :where(button,a,summary,select,input,textarea,tr,th,[tabindex]):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  tr.clic:focus-visible,th.tri:focus-visible{outline-offset:-3px}
   .infoRgpd{margin-top:14px;font-size:13px;line-height:1.4;color:var(--doux)}
   .infoRgpd summary{list-style:none;cursor:pointer}
   .infoRgpd summary::-webkit-details-marker{display:none}
@@ -619,7 +622,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <div class="boite" style="text-align:center">
     <h2>🎬 Démo Reviens STP</h2>
     <p class="note">Entrez le code démo pour continuer.</p>
-    <input id="codeDemo" type="password" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code démo" style="text-align:center;font-size:22px">
+    <input id="codeDemo" aria-label="Code démo" type="password" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Code démo" style="text-align:center;font-size:22px">
     <div id="msgCodeDemo"></div>
     <button class="btn principal" id="bCodeDemo">Entrer dans la démo</button>
     <a class="lien" href="./" style="display:inline-block;margin-top:10px">← Retour</a>
@@ -936,9 +939,9 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <label for="rnObjet">Objet</label>
     <textarea id="rnObjet" maxlength="500" rows="3"></textarea>
     <label>Corrections (information · écrit dans le contrat · information exacte)</label>
-    <div class="rnLigne"><input id="rnInfo1" placeholder="ex. SIRET" maxlength="80"><input id="rnAvant1" placeholder="écrit dans le contrat" maxlength="200"><input id="rnApres1" placeholder="information exacte" maxlength="200"></div>
-    <div class="rnLigne"><input id="rnInfo2" placeholder="(facultatif)" maxlength="80"><input id="rnAvant2" maxlength="200"><input id="rnApres2" maxlength="200"></div>
-    <div class="rnLigne"><input id="rnInfo3" placeholder="(facultatif)" maxlength="80"><input id="rnAvant3" maxlength="200"><input id="rnApres3" maxlength="200"></div>
+    <div class="rnLigne"><input id="rnInfo1" aria-label="Information, ligne 1" placeholder="ex. SIRET" maxlength="80"><input id="rnAvant1" aria-label="Écrit dans le contrat, ligne 1" placeholder="écrit dans le contrat" maxlength="200"><input id="rnApres1" aria-label="Information exacte, ligne 1" placeholder="information exacte" maxlength="200"></div>
+    <div class="rnLigne"><input id="rnInfo2" aria-label="Information, ligne 2" placeholder="(facultatif)" maxlength="80"><input id="rnAvant2" aria-label="Écrit dans le contrat, ligne 2" maxlength="200"><input id="rnApres2" aria-label="Information exacte, ligne 2" maxlength="200"></div>
+    <div class="rnLigne"><input id="rnInfo3" aria-label="Information, ligne 3" placeholder="(facultatif)" maxlength="80"><input id="rnAvant3" aria-label="Écrit dans le contrat, ligne 3" maxlength="200"><input id="rnApres3" aria-label="Information exacte, ligne 3" maxlength="200"></div>
     <div id="msgRn"></div>
     <div class="ligne">
       <button class="btn gris" id="bRnFermer">Fermer</button>
@@ -1143,7 +1146,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <p class="note" style="margin:6px 0 0">Le soir, comparez avec les remises de votre caisse : même nombre = tout est bon. La réduction se fait toujours dans la caisse (touche « Remise »), l'appli ne fait que la noter.</p>
     </details>
     <div class="alerteBons cache" id="alerteBons"></div>
-    <input id="filtre" type="text" placeholder="Chercher un nom ou un numéro">
+    <input id="filtre" aria-label="Chercher un client" type="text" placeholder="Chercher un nom ou un numéro">
     <p class="note" style="margin:6px 0 0">Touchez un titre de colonne pour classer.</p>
     <div class="tableau"><table>
       <thead><tr><th class="tri" data-tri="nom">Client</th><th class="n tri" data-tri="points">Points</th><th class="n tri" data-tri="mois">Par<br>mois</th><th class="n tri" data-tri="visite">Dernière<br>visite</th><th></th></tr></thead>
@@ -1411,13 +1414,13 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note" style="margin-top:-6px">Un SMS aux clients que vous choisissez (tous, ou seulement certains). Idéal pour une offre du week-end, un nouveau produit, une fermeture…</p>
     <p class="note" id="smsConseil">💡 <b>Conseil</b> : au plus <b>une promo par semaine</b>, même dans les périodes chargées (fêtes, rentrée…). Au-delà, c'est trop : vos clients se lassent et répondent STOP.</p>
     <div class="cibleTete" style="margin:4px 0 8px"><span class="cNum">1</span><b>Écrivez votre message</b></div>
-    <textarea id="smsPromo" maxlength="400" placeholder="ex. Ce week-end chez {commerce} : -10 % sur les terrines maison !"></textarea>
+    <textarea id="smsPromo" aria-label="Texte de la promo par SMS" maxlength="400" placeholder="ex. Ce week-end chez {commerce} : -10 % sur les terrines maison !"></textarea>
     <div class="smsTags" data-cible="smsPromo"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button></div>
     <div class="cible" id="cible">
       <div class="cibleTete"><span class="cNum">2</span><b>À qui envoyer ?</b></div>
       <div class="cibleGroupes" id="cibleGroupes"></div>
       <div id="cibleMain" class="cache">
-        <input type="text" id="cibleQ" inputmode="search" autocomplete="off" placeholder="🔎 Chercher un client (nom ou numéro)">
+        <input type="text" id="cibleQ" aria-label="Chercher un client à cibler" inputmode="search" autocomplete="off" placeholder="🔎 Chercher un client (nom ou numéro)">
         <div class="cibleBarre">
           <label class="cibleToutLab"><input type="checkbox" id="cibleTout"> <span id="cibleToutTxt">Tout cocher</span></label>
           <button type="button" class="lien" id="cibleVider">Tout décocher</button>
@@ -1438,7 +1441,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <label class="case"><input type="checkbox" id="smsRelActif">
         <span><b>« Vous nous manquez »</b> : quand un client n'est pas venu depuis
         <input id="smsRelJours" class="inline" type="number" min="30" max="365" step="1" inputmode="numeric" aria-label="Nombre de jours sans venir"> jours</span></label>
-      <textarea id="smsRelTexte" maxlength="300" style="min-height:90px;margin-top:10px"></textarea>
+      <textarea id="smsRelTexte" aria-label="Texte du SMS de relance" maxlength="300" style="min-height:90px;margin-top:10px"></textarea>
       <div class="smsTags" data-cible="smsRelTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button></div>
       <div id="smsRelInfo"></div>
     </div>
@@ -1446,7 +1449,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <label class="case"><input type="checkbox" id="smsPresActif">
         <span><b>« Plus qu'un passage »</b> : quand il ne manque qu'un passage au client pour sa réduction et qu'il n'est pas venu depuis
         <input id="smsPresJours" class="inline" type="number" min="7" max="365" step="1" inputmode="numeric" aria-label="Nombre de jours sans venir"> jours</span></label>
-      <textarea id="smsPresTexte" maxlength="300" style="min-height:90px;margin-top:10px"></textarea>
+      <textarea id="smsPresTexte" aria-label="Texte du SMS « presque la récompense »" maxlength="300" style="min-height:90px;margin-top:10px"></textarea>
       <div class="smsTags" data-cible="smsPresTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button><button data-tag="{remise}">+ % de réduction</button></div>
       <div id="smsPresInfo"></div>
     </div>
@@ -1458,7 +1461,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <label for="smsAvisLien" style="margin-top:10px">Votre lien d'avis Google</label>
       <input id="smsAvisLien" type="url" inputmode="url" maxlength="160" placeholder="https://g.page/r/…/review" autocapitalize="off" spellcheck="false">
       <p class="note" style="margin-top:4px">Où le trouver : cherchez votre commerce sur Google (connecté à votre compte), puis « Demander des avis » ou « Partager le formulaire d'avis », et copiez le lien. La 2e visite est conseillée : le client est revenu, donc il a aimé. Dites-lui simplement : « Vous venez de recevoir un petit message, si vous avez 10 secondes pour un avis, ça nous aiderait beaucoup ! » Ne promettez ni points ni cadeau en échange d'un avis (interdit par Google).</p>
-      <textarea id="smsAvisTexte" maxlength="300" style="min-height:80px;margin-top:10px"></textarea>
+      <textarea id="smsAvisTexte" aria-label="Texte du SMS d'avis Google" maxlength="300" style="min-height:80px;margin-top:10px"></textarea>
       <div class="smsTags" data-cible="smsAvisTexte"><button data-tag="{nom}">+ nom du client</button><button data-tag="{commerce}">+ nom du commerce</button><button data-tag="{lien}">+ lien d'avis</button></div>
       <div id="smsAvisInfo"></div>
       <div id="smsAvisRattr" class="cache" style="margin-top:10px">
@@ -1479,7 +1482,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
       <summary>⚙️ Régler les groupes de clients (pour les promos)</summary>
       <div class="cibleRegl" id="cibleRegl">
         <p class="note" style="margin:0">Ces réglages décident qui est dans chaque groupe de « À qui envoyer ? ». On les règle une fois, puis on n'y touche plus.</p>
-        <label><span>« Fidèles » : au moins</span><span class="duo"><input type="number" id="reglFidN" min="0.5" max="50" step="0.5"><select id="reglFidPar"><option value="semaine">passages par semaine</option><option value="mois">passages par mois</option></select></span></label>
+        <label><span>« Fidèles » : au moins</span><span class="duo"><input type="number" id="reglFidN" min="0.5" max="50" step="0.5"><select id="reglFidPar" aria-label="Passages par semaine ou par mois"><option value="semaine">passages par semaine</option><option value="mois">passages par mois</option></select></span></label>
         <label><span>« Nouveaux » : inscrits depuis moins de</span><span class="duo"><input type="number" id="reglNouvJ" min="1" max="365" step="1"><em>jours</em></span></label>
         <label><span>« Absents » : pas venus depuis au moins</span><span class="duo"><input type="number" id="reglAbsJ" min="1" max="365" step="1"><em>jours</em></span></label>
         <label><span>« Proches d'une récompense » : il leur manque au plus</span><span class="duo"><input type="number" id="reglProcheP" min="1" max="10000" step="1"><em>points</em></span></label>
@@ -1499,7 +1502,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
   <div class="carte">
     <h2>💬 Besoin d'aide ?</h2>
     <p class="note" style="margin-top:-6px">Un souci avec l'application ? Écrivez-nous ici : le message arrive directement à l'équipe Reviens STP, et la réponse s'affichera juste en dessous.</p>
-    <textarea id="supTexte" maxlength="2000" placeholder="Décrivez le problème : ce que vous faisiez, ce qui s'est affiché…"></textarea>
+    <textarea id="supTexte" aria-label="Message au support" maxlength="2000" placeholder="Décrivez le problème : ce que vous faisiez, ce qui s'est affiché…"></textarea>
     <button class="btn principal" id="bSupEnvoyer">Envoyer</button>
     <div id="msgSupport"></div>
   </div>
@@ -1578,7 +1581,7 @@ if (new URLSearchParams(location.search).has("demo")){ document.querySelector('l
     <p class="note" style="margin-top:-6px">Les vendeurs de la liste sont proposés dans « Vendeur » quand un commerce crée son compte.</p>
     <div id="gVendeurs"></div>
     <div style="display:flex;gap:8px;margin:10px 0 14px">
-      <input id="gVendeurNom" type="text" maxlength="40" placeholder="Prénom du vendeur" style="flex:1 1 auto;min-width:0;width:auto;margin:0">
+      <input id="gVendeurNom" aria-label="Prénom du vendeur" type="text" maxlength="40" placeholder="Prénom du vendeur" style="flex:1 1 auto;min-width:0;width:auto;margin:0">
       <button class="petitbtn roue" id="bVendeurAjouter" style="flex:none;width:auto">Ajouter</button>
     </div>
     <div class="tableau"><table>
@@ -3975,7 +3978,7 @@ async function afficherBilanGerant(n = periodeGerant){
       : `Comparé aux ${per.onglet} d'avant (rien si le commerce n'existait pas encore).`} Touchez un commerce pour voir son bilan complet, avec ses graphiques. Les passages gardés sans internet arrivent quand la tablette retrouve le Wi-Fi.</p>`;
   $("gJourListe").querySelectorAll("tr.clic").forEach(tr => {
     const ouvrir = () => fermerJournee(periodeGerant, {id:tr.dataset.id, nom:tr.dataset.nom});
-    tr.onclick = ouvrir; tr.onkeydown = e => { if (e.key === "Enter") ouvrir(); };
+    tr.onclick = ouvrir;   // clavier : voir « Clavier (v127) »
   });
   // Petites courbes, commerce par commerce (si l'une échoue, les autres restent)
   for (const x of l){
@@ -4502,7 +4505,7 @@ function filtrerListe(){
   const nbB = Object.keys(BONS).length;
   $("alerteBons").innerHTML = nbB ? `🎟️ ${nbB} client${nbB>1?"s ont":" a"} un bon de la roue à utiliser avant le ${finMoisFr(new Date().toISOString())} (surligné${nbB>1?"s":""} en jaune)` : "";
   $("alerteBons").classList.toggle("cache", !nbB);
-  $("tListe").innerHTML = lignes.map(c=>`<tr class="clic${BONS[c.id]?" avecBon":""}" data-id="${c.id}">
+  $("tListe").innerHTML = lignes.map(c=>`<tr class="clic${BONS[c.id]?" avecBon":""}" data-id="${c.id}" tabindex="0">
       <td><b title="${echapper(c.nom||"")}">${echapper(c.nom||"Client")}</b><span style="color:var(--doux)">${joli(c.telephone)}</span></td>
       <td class="n">${c.points}${BONS[c.id] ? `<br><span class="pastille jaune" title="${echapper(BONS[c.id].map(t=>t.lot.nom || nomLot(t.lot)).join(" + "))}">🎟️ bon</span>` : c.points>=SESSION.commerce.seuil ? '<br><span class="pastille">réduction</span>' : ''}</td>
       <td class="n">${parMoisFr(c)}</td>
@@ -4528,6 +4531,7 @@ $("filtre").oninput = filtrerListe;
 // Classement : toucher un titre de colonne classe par cette colonne ; le toucher encore inverse l'ordre.
 let TRI = {cle:"visite", inverse:false};
 try{ const t = JSON.parse(localStorage.getItem("tri_clients2") || "null"); if (t && ["nom","points","mois","visite"].includes(t.cle)) TRI = {cle:t.cle, inverse:!!t.inverse}; }catch(e){}
+for (const th of document.querySelectorAll("th[data-tri]")) th.tabIndex = 0;
 for (const th of document.querySelectorAll("th[data-tri]")) th.onclick = ()=>{
   TRI = th.dataset.tri === TRI.cle ? {cle:TRI.cle, inverse:!TRI.inverse} : {cle:th.dataset.tri, inverse:false};
   try{ localStorage.setItem("tri_clients2", JSON.stringify(TRI)); }catch(e){}
@@ -4729,6 +4733,18 @@ $("tSuiv").onclick = ()=>{ if (!TUTO) return; if (TUTO.i >= TUTO.etapes.length -
 $("tPrec").onclick = ()=>{ if (!TUTO || TUTO.i === 0) return; TUTO.i--; montrerEtape(); };
 $("tPasser").onclick = finirTuto;
 addEventListener("resize", ()=>{ if (TUTO) montrerEtape(); });
+// Clavier (v127) : Entrée ou Espace ouvre une ligne de tableau ; Tab reste dans la fenêtre ouverte (jamais derrière)
+addEventListener("keydown", e=>{
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr.clic, th[data-tri]")){ e.preventDefault(); e.target.click(); return; }
+  if (e.key !== "Tab" || TUTO) return;
+  const z = f => Number(getComputedStyle(f).zIndex) || 0;
+  const fond = [...document.querySelectorAll(".fond:not(.cache)")].filter(f => f.getClientRects().length).reduce((h, f) => !h || z(f) >= z(h) ? f : h, null);
+  if (!fond) return;
+  const l = [...fond.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex="0"]')].filter(x => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length);
+  if (!l.length) return e.preventDefault();
+  const ici = document.activeElement, dedans = fond.contains(ici);
+  if (!dedans || (e.shiftKey ? ici === l[0] : ici === l[l.length-1])){ e.preventDefault(); l[e.shiftKey ? l.length-1 : 0].focus(); }
+});
 addEventListener("keydown", e=>{ if (!TUTO) return; if (e.key === "Escape") finirTuto(); else if (e.key === "ArrowRight") $("tSuiv").click(); else if (e.key === "ArrowLeft") $("tPrec").click(); });
 
 function lireReglages(){
@@ -4907,7 +4923,7 @@ async function afficherVendeursGerant(){
   const options = sel => `<option value="">—</option>` + ve.filter(x => x.actif || x.id === sel)
     .map(x => `<option value="${Number(x.id)}"${x.id === sel ? " selected" : ""}>${echapper(x.nom)}</option>`).join("");
   t.innerHTML = ap.map(x => `<tr><td><b>${echapper(x.commerce)}</b></td><td class="n">${jourFr(x.inscrit_le)}</td>
-      <td><select class="champ" data-apport="${echapper(x.commerce_id)}" style="font-size:15px;padding:6px 8px;min-width:110px">${options(x.vendeur_id)}</select></td>
+      <td><select class="champ" aria-label="Vendeur qui a apporté ce commerce" data-apport="${echapper(x.commerce_id)}" style="font-size:15px;padding:6px 8px;min-width:110px">${options(x.vendeur_id)}</select></td>
       <td class="n">${!x.vendeur_id ? "" : x.commission_le
         ? `✓ ${jourFr(x.commission_le)}<br><button class="petitbtn" data-com="${echapper(x.commerce_id)}" data-ok="0">Annuler</button>`
         : `<button class="petitbtn roue" data-com="${echapper(x.commerce_id)}" data-ok="1">Commission payée</button>`}</td></tr>`).join("")
@@ -6287,11 +6303,11 @@ function dessinerLotsEdit(k = "roue"){
   const couleurs = [st.getPropertyValue("--accent").trim(), st.getPropertyValue("--accent2").trim(), "#e9d9b5", "#d9d4cc"];
   const types = Object.entries(TYPES_LOT).filter(([t])=>E.perdu || t !== "perdu");
   $(E.box).innerHTML = E.lots.map((l,i)=>`<div class="lot" data-i="${i}" style="--c:${couleurs[couleurPart(i, E.lots.length)]}">
-      <input data-k="nom" type="text" maxlength="40" placeholder="${l.type==="points" ? "ex. +20 points" : l.type==="perdu" ? "ex. Perdu, retentez !" : "ex. -10 % sur les terrines"}" value="${echapper(l.nom||"")}">
+      <input data-k="nom" aria-label="Nom du lot ${i+1}" type="text" maxlength="40" placeholder="${l.type==="points" ? "ex. +20 points" : l.type==="perdu" ? "ex. Perdu, retentez !" : "ex. -10 % sur les terrines"}" value="${echapper(l.nom||"")}">
       <div class="lotLigne">
-        <select data-k="type">${types.map(([t,n])=>`<option value="${t}" ${l.type===t?"selected":""}>${n}</option>`).join("")}</select>
-        ${l.type === "points" ? `<input data-k="valeur" type="number" min="1" step="1" inputmode="numeric" placeholder="points" value="${Number(l.valeur)||""}">` : `<span></span>`}
-        <span class="pct"><input data-k="chance" type="number" min="0" max="100" step="1" inputmode="numeric" value="${Number(l.chance)||0}" title="Chance en %"><b>%</b></span>
+        <select data-k="type" aria-label="Type du lot ${i+1}">${types.map(([t,n])=>`<option value="${t}" ${l.type===t?"selected":""}>${n}</option>`).join("")}</select>
+        ${l.type === "points" ? `<input data-k="valeur" aria-label="Points du lot ${i+1}" type="number" min="1" step="1" inputmode="numeric" placeholder="points" value="${Number(l.valeur)||""}">` : `<span></span>`}
+        <span class="pct"><input data-k="chance" aria-label="Chance du lot ${i+1} en %" type="number" min="0" max="100" step="1" inputmode="numeric" value="${Number(l.chance)||0}" title="Chance en %"><b>%</b></span>
         <button type="button" data-k="suppr" title="Retirer cette part">✕</button>
       </div></div>`).join("");
   for (const row of $(E.box).querySelectorAll(".lot")){
